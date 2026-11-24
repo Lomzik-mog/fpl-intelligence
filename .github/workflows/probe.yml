@@ -1,0 +1,12 @@
+name: fpl-api-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for ep in bootstrap-static fixtures; do
+            code=$(curl -s -o /tmp/out -w "%{http_code}" --max-time 30 \
+              -H "User-Agent: Mozilla/5.0" "https://fantasy.premierleague.com/api/$ep/")
+            echo "$ep -> HTTP $code, bytes: $(wc -c < /tmp/out)"
+          done
