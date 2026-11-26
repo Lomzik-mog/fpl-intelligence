@@ -34,6 +34,9 @@ jobs:
       - name: Collect data
         run: python tools/collect.py
 
+      - name: Fetch Sideline Quant open projections (CC BY 4.0)
+        run: python tools/fetch_sideline_quant.py
+
       - name: Build expected-minutes projection
         run: python tools/build_minutes_projection.py
 
