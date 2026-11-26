@@ -1,0 +1,39 @@
+name: fetch-public-team
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Run after the main data collection job; all times are UTC.
+    - cron: "20 6 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-public-team
+  cancel-in-progress: false
+
+jobs:
+  fetch-team:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch latest public squad snapshot (no login/VPN)
+        env:
+          FPL_ENTRY_ID: "7443730"
+        run: python3 tools/fetch_public_picks.py
+
+      - name: Commit updated squad snapshot
+        run: |
+          git config user.name "fpl-bot"
+          git config user.email "fpl-bot@users.noreply.github.com"
+          git add data/latest/my_picks.json data/latest/my_picks_meta.json
+          if git diff --cached --quiet; then
+            echo "No squad changes to commit"
+          else
+            git commit -m "Update public FPL squad snapshot"
+            git push
+          fi
