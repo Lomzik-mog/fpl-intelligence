@@ -1,0 +1,598 @@
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+st.set_page_config(page_title="FPL Intelligence", layout="wide")
+st.title("🏆 FPL Intelligence Dashboard — v0.8.2")
+st.caption("Патч целостности данных для ветки v0.8.1. Собственная модель Expected Points пока не реализована.")
+
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+BOOTSTRAP = DATA_DIR / "latest" / "bootstrap.json"
+MARKSTATS = DATA_DIR / "markstats" / "pl_perf_latest.csv"
+PLAYER_MAP = DATA_DIR / "player_map.csv"
+FIXTURES = DATA_DIR / "latest" / "fixtures.json"
+TEAM_PERF = DATA_DIR / "markstats" / "team_perf_latest.csv"
+PICKS_FILE = DATA_DIR / "latest" / "my_picks.json"
+COLLECTION_STATUS = DATA_DIR / "latest" / "collection_status.json"
+
+# MarkStats player/team labels differ slightly from official FPL team labels.
+MS_PLAYER_TEAM_TO_FPL = {
+    "coventry": "coventry city",
+    "hull": "hull city",
+    "ipswich": "ipswich town",
+    "nottingham forest": "nott m forest",
+    "tottenham": "spurs",
+}
+
+# Official FPL team labels -> exact team labels in MarkStats team_perf_latest.csv.
+FPL_TEAM_TO_MARKSTATS_TEAM = {
+    "coventry city": "coventry",
+    "hull city": "hull",
+    "ipswich town": "ipswich",
+    "nott m forest": "nottm forest",
+    "crystal palace": "c palace",
+}
+
+POSITION_NAMES = {1: "GK", 2: "DEF", 3: "MID", 4: "ATT"}
+GOAL_POINTS = {"GK": 10, "DEF": 6, "MID": 5, "ATT": 4}
+
+
+def norm(value: object) -> str:
+    """Normalize a name/team for comparisons without changing displayed labels."""
+    value = unicodedata.normalize("NFKD", str(value or ""))
+    value = "".join(ch for ch in value if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
+
+
+
+def norm_series(series: pd.Series) -> pd.Series:
+    return series.fillna("").astype(str).map(norm)
+
+def read_json(path: Path):
+    with path.open("r", encoding="utf-8") as file:
+        return json.load(file)
+
+
+def numeric(series: pd.Series) -> pd.Series:
+    return pd.to_numeric(series, errors="coerce")
+
+
+def expected_fpl_team(ms_team: str) -> str:
+    key = norm(ms_team)
+    return MS_PLAYER_TEAM_TO_FPL.get(key, key)
+
+
+def markstats_team_key(fpl_team_name: str) -> str:
+    key = norm(fpl_team_name)
+    return FPL_TEAM_TO_MARKSTATS_TEAM.get(key, key)
+
+
+def percentile_ratings(team_perf: pd.DataFrame) -> pd.DataFrame:
+    """Create relative fixture ratings; lower opponent xGA helps attackers,
+    while higher opponent xG makes life harder for defenders.
+    """
+    result = team_perf.copy()
+    result["xga_pct"] = numeric(result["xGA (11v11)"]).rank(pct=True, method="average")
+    result["xg_pct"] = numeric(result["xG (11v11)"]).rank(pct=True, method="average")
+    return result
+
+
+def fixture_ratings(team_id: int, fixture: dict, teams: dict, perf_by_team: dict):
+    is_home = fixture["team_h"] == team_id
+    opponent_id = fixture["team_a"] if is_home else fixture["team_h"]
+    opponent_name = teams.get(opponent_id, "Unknown")
+    venue = "H" if is_home else "A"
+    fdr_key = "team_h_difficulty" if is_home else "team_a_difficulty"
+    fdr = numeric(pd.Series([fixture.get(fdr_key)])).iloc[0]
+
+    opponent_key = markstats_team_key(opponent_name)
+    opponent_stats = perf_by_team.get(opponent_key)
+
+    if pd.isna(fdr):
+        return None
+
+    # If an opponent's advanced team data is missing, do not invent a score.
+    if opponent_stats is None:
+        return {
+            "opponent": opponent_name,
+            "venue": venue,
+            "fdr": float(fdr),
+            "attack": None,
+            "defence": None,
+            "missing_team_data": True,
+        }
+
+    xga_pct = opponent_stats["xga_pct"]
+    xg_pct = opponent_stats["xg_pct"]
+    if pd.isna(xga_pct) or pd.isna(xg_pct):
+        attack_rating = defence_rating = None
+    else:
+        # Percentile 0 = best defence / hardest for attackers; percentile 1
+        # = weakest defence / easiest for attackers.
+        opponent_defence_difficulty = 5.0 - 4.0 * float(xga_pct)
+        # Higher opponent xG means a more difficult clean-sheet fixture.
+        opponent_attack_difficulty = 1.0 + 4.0 * float(xg_pct)
+        attack_rating = 0.4 * float(fdr) + 0.6 * opponent_defence_difficulty
+        defence_rating = 0.4 * float(fdr) + 0.6 * opponent_attack_difficulty
+
+    return {
+        "opponent": opponent_name,
+        "venue": venue,
+        "fdr": float(fdr),
+        "attack": attack_rating,
+        "defence": defence_rating,
+        "missing_team_data": False,
+    }
+
+
+@st.cache_data(ttl=120)
+def load_data():
+    required_files = [BOOTSTRAP, MARKSTATS, PLAYER_MAP, FIXTURES, TEAM_PERF]
+    missing_files = [str(path.relative_to(ROOT)) for path in required_files if not path.exists()]
+    if missing_files:
+        raise FileNotFoundError("Не найдены обязательные файлы: " + ", ".join(missing_files))
+
+    boot = read_json(BOOTSTRAP)
+    if not all(key in boot for key in ("elements", "teams", "events")):
+        raise ValueError("bootstrap.json не содержит обязательные разделы elements/teams/events")
+
+    players = pd.DataFrame(boot["elements"])
+    if players.empty or "id" not in players or players["id"].duplicated().any():
+        raise ValueError("FPL bootstrap: список игроков пуст или содержит повторяющиеся ID")
+
+    team_names = {team["id"]: team["name"] for team in boot["teams"]}
+    players["team_name"] = players["team"].map(team_names)
+    players["position"] = players["element_type"].map(POSITION_NAMES)
+    players["price"] = numeric(players["now_cost"]) / 10.0
+    players["fpl_ep_next"] = numeric(players.get("ep_next", pd.Series(index=players.index, dtype="object")))
+    players["selected_by_percent_num"] = numeric(players.get("selected_by_percent", pd.Series(index=players.index, dtype="object")))
+
+    ms_raw = pd.read_csv(MARKSTATS, encoding="utf-8-sig")
+    required_ms = {"Player", "Team", "Position", "xG", "Open-Play xGA", "SP xGA"}
+    missing_ms = required_ms - set(ms_raw.columns)
+    if missing_ms:
+        raise ValueError(f"MarkStats player CSV: отсутствуют колонки {sorted(missing_ms)}")
+    if ms_raw["Player"].duplicated().any():
+        raise ValueError("MarkStats player CSV содержит дубли имён; объединение небезопасно")
+
+    # MarkStats' player table labels its lead shooting metric NPxG and documents
+    # player metrics as per-90 values. The raw CSV column is named `xG`.
+    ms = ms_raw.rename(columns={
+        "xG": "NPxG_per90",
+        "Open-Play xGA": "OPxA_per90",
+        "SP xGA": "SPxA_per90",
+        "Team": "ms_team_source",
+        "Player": "ms_name",
+    })
+    for col in ("NPxG_per90", "OPxA_per90", "SPxA_per90"):
+        ms[col] = numeric(ms[col])
+
+    pmap = pd.read_csv(PLAYER_MAP, sep=";", encoding="utf-8-sig", dtype={"fpl_id": "string"})
+    required_map = {"ms_name", "ms_team", "fpl_name", "fpl_id", "status"}
+    missing_map = required_map - set(pmap.columns)
+    if missing_map:
+        raise ValueError(f"player_map.csv: отсутствуют колонки {sorted(missing_map)}")
+
+    pmap["fpl_id"] = pd.to_numeric(pmap["fpl_id"], errors="coerce")
+    valid = pmap[pmap["status"].isin(["Matched", "Fixed"])].dropna(subset=["fpl_id"]).copy()
+    valid["fpl_id"] = valid["fpl_id"].astype(int)
+
+    # Ignore stale/corrupt map rows that do not exist in the current MarkStats
+    # file, but require the active map itself to be one-to-one.
+    valid = valid[valid["ms_name"].isin(set(ms["ms_name"]))].copy()
+    duplicate_ms = valid.loc[valid["ms_name"].duplicated(False), "ms_name"].tolist()
+    duplicate_ids = valid.loc[valid["fpl_id"].duplicated(False), "fpl_id"].tolist()
+    if duplicate_ms or duplicate_ids:
+        raise ValueError(
+            "player_map.csv не является one-to-one. "
+            f"Повторные MarkStats names: {sorted(set(duplicate_ms))[:8]}; "
+            f"повторные FPL IDs: {sorted(set(duplicate_ids))[:8]}. Запусти build_map.py."
+        )
+
+    missing_names = sorted(set(ms["ms_name"]) - set(valid["ms_name"]))
+    if valid.empty:
+        raise ValueError("В player_map.csv нет активных сопоставлений для текущего MarkStats CSV")
+
+    # Validate the recorded MarkStats club and its FPL club mapping.
+    valid = valid.merge(ms, on="ms_name", how="inner", validate="one_to_one")
+    wrong_ms_team = valid[norm_series(valid["ms_team"]) != norm_series(valid["ms_team_source"])]
+    if not wrong_ms_team.empty:
+        raise ValueError(
+            "В player_map.csv есть несовпадения команд с MarkStats: "
+            + ", ".join(wrong_ms_team["ms_name"].head(5).tolist())
+        )
+
+    valid["expected_fpl_team"] = valid["ms_team"].map(expected_fpl_team)
+    orphan_map_ids = sorted(set(valid["fpl_id"]) - set(players["id"]))
+    valid = valid[valid["fpl_id"].isin(set(players["id"]))].copy()
+    merged = players.merge(
+        valid.drop(columns=["status"], errors="ignore"),
+        left_on="id", right_on="fpl_id", how="left", validate="one_to_one"
+    )
+    merged["has_ms"] = merged["NPxG_per90"].notna()
+
+    name_mismatches = merged[
+        merged["has_ms"]
+        & (merged["fpl_name"].map(norm) != merged["web_name"].map(norm))
+    ]
+    if not name_mismatches.empty:
+        details = name_mismatches[["web_name", "fpl_name", "ms_name"]].head(8).to_dict("records")
+        raise ValueError(f"Имя в player_map.csv не совпадает с FPL web_name: {details}")
+
+    team_mismatches = merged[
+        merged["has_ms"] &
+        (merged["expected_fpl_team"].map(norm) != merged["team_name"].map(norm))
+    ]
+    if not team_mismatches.empty:
+        details = team_mismatches[["web_name", "team_name", "ms_name", "ms_team"]].head(8).to_dict("records")
+        raise ValueError(f"Сопоставлены игроки из разных клубов: {details}")
+
+    # Select the target Gameweek from bootstrap metadata.
+    next_event = next((event for event in boot["events"] if event.get("is_next")), None)
+    if next_event is None:
+        current_event = next((event for event in boot["events"] if event.get("is_current")), None)
+        if current_event is not None and not current_event.get("finished", False):
+            next_event = current_event
+        else:
+            next_event = next((event for event in boot["events"] if not event.get("finished")), None)
+    if next_event is None:
+        raise ValueError("Не удалось определить ближайший незавершённый Gameweek")
+    next_gw = int(next_event["id"])
+
+    fixtures = read_json(FIXTURES)
+    if not isinstance(fixtures, list):
+        raise ValueError("fixtures.json должен содержать список матчей")
+
+    team_perf_raw = pd.read_csv(TEAM_PERF, encoding="utf-8-sig")
+    team_perf_required = {"Team", "xG (11v11)", "xGA (11v11)"}
+    missing_team_cols = team_perf_required - set(team_perf_raw.columns)
+    if missing_team_cols:
+        raise ValueError(f"MarkStats team CSV: отсутствуют колонки {sorted(missing_team_cols)}")
+    if team_perf_raw["Team"].duplicated().any():
+        raise ValueError("MarkStats team CSV содержит повторяющиеся команды")
+
+    team_perf = percentile_ratings(team_perf_raw)
+    team_perf["team_key"] = team_perf["Team"].map(norm)
+    perf_by_team = {row["team_key"]: row for _, row in team_perf.iterrows()}
+
+    # Ensure all FPL clubs can be connected to the MarkStats team table.
+    missing_team_stats = []
+    for team_id, fpl_name in team_names.items():
+        key = markstats_team_key(fpl_name)
+        if key not in perf_by_team:
+            missing_team_stats.append((fpl_name, key))
+    if missing_team_stats:
+        raise ValueError(f"Не найдены команды в MarkStats team CSV: {missing_team_stats}")
+
+    event_ids = [
+        int(event["id"])
+        for event in sorted(boot["events"], key=lambda item: item["id"])
+        if int(event["id"]) >= next_gw and not event.get("finished", False)
+    ][:5]
+    if not event_ids:
+        event_ids = [next_gw]
+
+    fixtures_by_event = {}
+    for fixture in fixtures:
+        event_id = fixture.get("event")
+        if event_id is not None:
+            fixtures_by_event.setdefault(int(event_id), []).append(fixture)
+
+    team_next = {}
+    team_five = {}
+    for team_id, fpl_name in team_names.items():
+        next_matches = []
+        for fixture in fixtures_by_event.get(next_gw, []):
+            if fixture.get("team_h") == team_id or fixture.get("team_a") == team_id:
+                item = fixture_ratings(team_id, fixture, team_names, perf_by_team)
+                if item is not None:
+                    next_matches.append(item)
+
+        if next_matches:
+            next_opponent = " + ".join(f"{m['opponent']} ({m['venue']})" for m in next_matches)
+            next_fdr = sum(m["fdr"] for m in next_matches) / len(next_matches)
+            attack_values = [m["attack"] for m in next_matches if m["attack"] is not None]
+            defence_values = [m["defence"] for m in next_matches if m["defence"] is not None]
+            next_attack = sum(attack_values) / len(attack_values) if attack_values else None
+            next_defence = sum(defence_values) / len(defence_values) if defence_values else None
+        else:
+            next_opponent = "BGW"
+            next_fdr = next_attack = next_defence = None
+
+        all_five_matches = []
+        event_notes = []
+        for event_id in event_ids:
+            gw_matches = [
+                fixture for fixture in fixtures_by_event.get(event_id, [])
+                if fixture.get("team_h") == team_id or fixture.get("team_a") == team_id
+            ]
+            if not gw_matches:
+                event_notes.append(f"GW{event_id}: BGW")
+                continue
+            match_labels = []
+            for fixture in gw_matches:
+                item = fixture_ratings(team_id, fixture, team_names, perf_by_team)
+                if item is None:
+                    continue
+                all_five_matches.append(item)
+                match_labels.append(f"{item['opponent']} ({item['venue']})")
+            event_notes.append(f"GW{event_id}: " + " + ".join(match_labels))
+
+        attack_values_5 = [m["attack"] for m in all_five_matches if m["attack"] is not None]
+        defence_values_5 = [m["defence"] for m in all_five_matches if m["defence"] is not None]
+        team_five[team_id] = {
+            "attack": sum(attack_values_5) / len(attack_values_5) if attack_values_5 else None,
+            "defence": sum(defence_values_5) / len(defence_values_5) if defence_values_5 else None,
+            "opponents": "; ".join(event_notes),
+            "fixture_count": len(all_five_matches),
+            "blank_count": sum(1 for note in event_notes if "BGW" in note),
+        }
+
+        team_next[team_id] = {
+            "opponent": next_opponent,
+            "fdr": next_fdr,
+            "attack": next_attack,
+            "defence": next_defence,
+            "fixture_count": len(next_matches),
+        }
+
+    merged["next_opponent"] = merged["team"].map(lambda team_id: team_next[team_id]["opponent"])
+    merged["fdr_next"] = merged["team"].map(lambda team_id: team_next[team_id]["fdr"])
+    merged["attack_difficulty_next"] = merged["team"].map(lambda team_id: team_next[team_id]["attack"])
+    merged["defence_difficulty_next"] = merged["team"].map(lambda team_id: team_next[team_id]["defence"])
+    merged["attack_difficulty_5gw"] = merged["team"].map(lambda team_id: team_five[team_id]["attack"])
+    merged["defence_difficulty_5gw"] = merged["team"].map(lambda team_id: team_five[team_id]["defence"])
+    merged["opponents_5gw"] = merged["team"].map(lambda team_id: team_five[team_id]["opponents"])
+    merged["fixtures_5gw"] = merged["team"].map(lambda team_id: team_five[team_id]["fixture_count"])
+    merged["blanks_5gw"] = merged["team"].map(lambda team_id: team_five[team_id]["blank_count"])
+
+    # Position-specific schedule index: attackers face opponent xGA; defenders
+    # and goalkeepers face opponent xG. This is a relative indicator, not xP.
+    merged["fixture_difficulty"] = merged.apply(
+        lambda row: row["defence_difficulty_next"] if row["position"] in ("GK", "DEF")
+        else row["attack_difficulty_next"], axis=1
+    )
+    merged["difficulty_5gw"] = merged.apply(
+        lambda row: row["defence_difficulty_5gw"] if row["position"] in ("GK", "DEF")
+        else row["attack_difficulty_5gw"], axis=1
+    )
+
+    # An attacking contribution rate per 90, not a prediction for the next GW.
+    merged["attack_points_per90_proxy"] = (
+        merged["NPxG_per90"] * merged["position"].map(GOAL_POINTS)
+        + (merged["OPxA_per90"] + merged["SPxA_per90"]) * 3
+    )
+    mapping_issues = {
+        "missing_markstats_names": missing_names,
+        "orphan_fpl_ids": orphan_map_ids,
+    }
+    return merged, next_gw, event_ids, len(ms), len(valid), mapping_issues
+
+
+try:
+    merged, next_gw, horizon_gws, markstats_count, mapped_count, mapping_issues = load_data()
+except Exception as exc:
+    st.error(f"Не удалось загрузить данные: {exc}")
+    st.stop()
+
+unique_players = merged["id"].nunique()
+with_ms = merged.loc[merged["has_ms"], "id"].nunique()
+
+st.sidebar.metric("Игроки FPL", f"{unique_players}")
+st.sidebar.metric("MarkStats mapping", f"{mapped_count}/{markstats_count}")
+if mapping_issues["missing_markstats_names"]:
+    st.warning(
+        f"В player_map.csv пока нет сопоставлений для {len(mapping_issues['missing_markstats_names'])} "
+        "игроков MarkStats. Остальная аналитика доступна; обнови карту через build_map.py. "
+        f"Примеры: {', '.join(mapping_issues['missing_markstats_names'][:6])}"
+    )
+if mapping_issues["orphan_fpl_ids"]:
+    st.warning(
+        f"В карте найдены {len(mapping_issues['orphan_fpl_ids'])} FPL ID, отсутствующие в текущем bootstrap. "
+        "Проверь актуальность player_map.csv."
+    )
+st.sidebar.info(f"📅 Целевой тур: **GW {next_gw}**")
+st.sidebar.caption("Горизонт календаря: " + ", ".join(f"GW{x}" for x in horizon_gws))
+if COLLECTION_STATUS.exists():
+    try:
+        collection_status = read_json(COLLECTION_STATUS)
+        collected_at = collection_status.get("collected_at_utc", "неизвестно")
+        st.sidebar.caption(f"Последний сбор (UTC): {collected_at}")
+        stale_sources = [
+            name for name, info in collection_status.get("sources", {}).items()
+            if info.get("status") != "updated"
+        ]
+        if stale_sources:
+            st.sidebar.warning("Источники не обновились: " + ", ".join(stale_sources[:4]))
+    except Exception:
+        st.sidebar.warning("Не удалось прочитать collection_status.json")
+
+st.info(
+    "**Важно:** собственный Expected Points пока не рассчитывается. "
+    "`FPL EP Next` — оценка из FPL API. `Атака / 90` — индикатор атакующего вклада "
+    "по MarkStats, а не прогноз очков следующего тура."
+)
+
+st.sidebar.header("Фильтры")
+pos_filter = st.sidebar.multiselect(
+    "Позиция", ["GK", "DEF", "MID", "ATT"], default=["GK", "DEF", "MID", "ATT"]
+)
+cmin = st.sidebar.slider("Мин. цена (£ млн)", 4.0, 15.0, 4.0, step=0.5)
+cmax = st.sidebar.slider("Макс. цена (£ млн)", 4.0, 15.0, 15.0, step=0.5)
+max_diff = st.sidebar.slider("Макс. сложность 1 GW", 1.0, 5.0, 5.0, step=0.1)
+max_diff_5 = st.sidebar.slider("Макс. сложность 5 GW", 1.0, 5.0, 5.0, step=0.1)
+only_ms = st.sidebar.checkbox("Только с данными MarkStats", value=True)
+show_all = st.sidebar.checkbox("📋 Показать всех", value=False)
+
+out = merged[
+    merged["position"].isin(pos_filter)
+    & merged["price"].between(cmin, cmax)
+    & merged["fixture_difficulty"].notna()
+    & (merged["fixture_difficulty"] <= max_diff)
+    & merged["difficulty_5gw"].notna()
+    & (merged["difficulty_5gw"] <= max_diff_5)
+].copy()
+if only_ms:
+    out = out[out["has_ms"]]
+
+sort_choice = st.sidebar.selectbox("Сортировать по", ["Атака / 90", "FPL EP Next"])
+sort_col = "attack_points_per90_proxy" if sort_choice == "Атака / 90" else "fpl_ep_next"
+out_sorted = out.sort_values(sort_col, ascending=False, na_position="last")
+
+
+def fmt_price(value):
+    return "—" if pd.isna(value) else f"£{value:.1f}m"
+
+
+tab_main, tab_team = st.tabs(["📊 Общий пул игроков", "👤 Моя команда (Entry 7443730)"])
+
+with tab_main:
+    df_work = out_sorted if show_all else out_sorted.head(25)
+    display_columns = [
+        "web_name", "team_name", "position", "price", "next_opponent",
+        "fixture_difficulty", "difficulty_5gw", "opponents_5gw", "fixtures_5gw",
+        "minutes", "NPxG_per90", "OPxA_per90", "SPxA_per90",
+        "attack_points_per90_proxy", "fpl_ep_next", "selected_by_percent_num",
+    ]
+    headers = [
+        "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
+        "Сложн. 1 GW", "Сложн. 5 GW", "Календарь 5 GW", "Матчей 5 GW",
+        "Минуты сезон", "NPxG/90", "OPxA/90", "SPxA/90",
+        "Атака / 90", "FPL EP Next", "Ownership %",
+    ]
+    df_display = df_work[display_columns].copy()
+    df_display.columns = headers
+    df_display["Цена"] = df_display["Цена"].apply(fmt_price)
+    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "NPxG/90", "OPxA/90", "SPxA/90", "Атака / 90", "FPL EP Next", "Ownership %"]:
+        df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
+    st.header(f"📊 Игроки на GW {next_gw}")
+    st.caption(f"Показано: **{len(df_display)}** игроков · MarkStats: {with_ms} из {markstats_count} сопоставлены с уникальными FPL ID")
+    st.dataframe(df_display, use_container_width=True, hide_index=True)
+
+with tab_team:
+    st.header(f"👤 Анализ команды на GW {next_gw}")
+    if not PICKS_FILE.exists():
+        st.warning("Файл my_picks.json не найден. Получи состав через fetch_team.py или сохрани JSON вручную.")
+    else:
+        try:
+            team_data = read_json(PICKS_FILE)
+            picks = team_data.get("picks", [])
+            entry_history = team_data.get("entry_history") or {}
+            picks_gw = entry_history.get("event")
+            if len(picks) != 15:
+                st.error(f"В my_picks.json найдено {len(picks)} игроков вместо 15. Расчёт состава остановлен.")
+            elif len({item.get("element") for item in picks}) != 15:
+                st.error("В my_picks.json есть повторяющиеся ID игроков. Расчёт состава остановлен.")
+            else:
+                if picks_gw != next_gw:
+                    st.warning(
+                        f"Состав загружен для GW {picks_gw}, а дашборд анализирует GW {next_gw}. "
+                        "Это устаревший снимок: возможные последующие трансферы в нём не отражены. "
+                        "Не используй его для рекомендаций на целевой тур."
+                    )
+                st.success(f"Состав загружен: {len(picks)} игроков · снимок GW {picks_gw}")
+
+                pick_df = pd.DataFrame(picks).rename(columns={
+                    "element": "id", "position": "squad_position",
+                    "element_type": "pick_element_type",
+                })
+                team_df = pick_df.merge(merged, on="id", how="left", validate="one_to_one")
+                missing_ids = team_df[team_df["web_name"].isna()]["id"].tolist()
+                if missing_ids:
+                    st.error(f"Не найдены FPL ID в bootstrap: {missing_ids}")
+                else:
+                    team_df["Роль"] = team_df["squad_position"].apply(lambda value: "Старт" if value <= 11 else "Скамейка")
+                    team_df["Капитан"] = team_df["is_captain"].map({True: "C", False: ""})
+                    team_df["Вице"] = team_df["is_vice_captain"].map({True: "VC", False: ""})
+                    team_df = team_df.sort_values("squad_position")
+
+                    captain_rows = team_df[team_df["is_captain"] == True]
+                    vice_rows = team_df[team_df["is_vice_captain"] == True]
+                    if len(captain_rows) != 1 or len(vice_rows) != 1:
+                        st.warning("Проверь капитана и вице-капитана: в picks.json ожидается ровно по одному каждому.")
+
+                    cols = st.columns(3)
+                    cols[0].metric("Стартовый состав", int((team_df["squad_position"] <= 11).sum()))
+                    cols[1].metric("Скамейка", int((team_df["squad_position"] > 11).sum()))
+                    cols[2].metric("Капитан", captain_rows.iloc[0]["web_name"] if len(captain_rows) == 1 else "Не определён")
+
+                    pick_display = team_df[[
+                        "squad_position", "Роль", "web_name", "team_name", "position",
+                        "Капитан", "Вице", "price", "minutes", "fpl_ep_next",
+                        "fixture_difficulty", "difficulty_5gw",
+                    ]].copy()
+                    pick_display.columns = [
+                        "Позиция в заявке", "Роль", "Игрок", "Клуб", "Поз", "C", "VC",
+                        "Цена", "Минуты сезон", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
+                    ]
+                    pick_display["Цена"] = pick_display["Цена"].apply(fmt_price)
+                    for column in ["FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW"]:
+                        pick_display[column] = pd.to_numeric(pick_display[column], errors="coerce").round(2)
+                    st.dataframe(pick_display, use_container_width=True, hide_index=True)
+
+                    starting_types = team_df.loc[team_df["squad_position"] <= 11, "pick_element_type"].value_counts().to_dict()
+                    formation = (
+                        int(starting_types.get(2, 0)),
+                        int(starting_types.get(3, 0)),
+                        int(starting_types.get(4, 0)),
+                    )
+                    valid_formation = (
+                        int(starting_types.get(1, 0)) == 1
+                        and 3 <= formation[0] <= 5
+                        and 2 <= formation[1] <= 5
+                        and 1 <= formation[2] <= 3
+                        and len(team_df[team_df["squad_position"] <= 11]) == 11
+                    )
+                    valid_captains = len(captain_rows) == 1 and len(vice_rows) == 1
+
+                    if picks_gw == next_gw:
+                        if not valid_formation or not valid_captains:
+                            st.warning("Прогноз состава не рассчитывается: сначала исправь формацию или капитана/вице-капитана.")
+                        else:
+                            starters = team_df[team_df["squad_position"] <= 11]
+                            bench = team_df[team_df["squad_position"] > 11]
+                            if starters["fpl_ep_next"].notna().all():
+                                base_ep = starters["fpl_ep_next"].sum()
+                                captain_extra = captain_rows.iloc[0]["fpl_ep_next"]
+                                total_ep = base_ep + captain_extra
+                                if team_data.get("active_chip") == "bboost":
+                                    total_ep += bench["fpl_ep_next"].fillna(0).sum()
+                                st.metric("Прогноз по FPL EP Next (не наша модель)", f"{total_ep:.1f}")
+                                st.caption("Стартовые 11 + дополнительный прогноз капитана. Bench Boost добавляет скамейку. Автозамены не моделируются.")
+                            else:
+                                st.info("В FPL API отсутствует прогноз EP Next для одного или нескольких игроков стартового состава.")
+                    else:
+                        st.info("Сумму прогноза не показываем: снимок состава относится к другому туру.")
+
+                    if entry_history:
+                        bank = entry_history.get("bank")
+                        value = entry_history.get("value")
+                        cols = st.columns(2)
+                        if bank is not None:
+                            cols[0].metric("Банк в снимке", f"£{bank / 10:.1f}m")
+                        if value is not None:
+                            cols[1].metric("Стоимость команды в снимке", f"£{value / 10:.1f}m")
+
+                    st.subheader("Проверки состава")
+                    st.write(f"Формация из picks.json: **{formation[0]}–{formation[1]}–{formation[2]}**")
+                    if valid_formation:
+                        st.success("Формация соответствует ограничениям FPL.")
+                    else:
+                        st.error("Формация в picks.json не соответствует ограничениям FPL.")
+
+        except Exception as exc:
+            st.error(f"Ошибка чтения или анализа my_picks.json: {exc}")
+
+st.markdown("---")
+st.caption(
+    "Сложность календаря — экспериментальный относительный индекс: 40% официального FPL FDR + "
+    "60% ранга xGA соперника для атакующих и ранга xG соперника для защитников/вратарей. "
+    "Это не прогноз очков и ещё не прошедшая историческую валидацию модель."
+)
