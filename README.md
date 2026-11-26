@@ -96,3 +96,27 @@ The fixture difficulty displayed by the dashboard is an **experimental relative 
 Do not commit VPN credentials, cookies, session tokens, passwords or private account information. `my_picks.json` contains a public team entry snapshot but can still reveal personal game strategy; decide whether you want it in a public repository.
 
 `find_missing.py` creates a diagnostic report for unmatched MarkStats players. It never changes the mapping and avoids surname-only candidate matching.
+
+## Sideline Quant external projection benchmark (v0.8.4)
+
+The collector also fetches the public next-Gameweek projections feed from
+[Sideline Quant](https://sidelinequant.com/data). The feed is published under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); attribution is
+shown in the dashboard and stored with each snapshot:
+**Sideline Quant — https://sidelinequant.com**.
+
+The integration uses conditional ETag requests and archives each changed
+snapshot under `data/history/sideline_quant/gwN/`. This is important because
+the provider publishes only the current Gameweek at its live endpoint. The
+saved copy intentionally keeps the provider's model outputs and player/fixture
+join IDs, but not FPL-owned fields such as price, availability, news, total
+points or ownership; those continue to come from the official FPL API.
+
+The dashboard shows Sideline Quant xP/minutes/start probabilities separately
+from FPL `ep_next` and from our own experimental Minutes Model. It does not
+blend these sources. For Double Gameweeks, fixture-level xP and expected
+minutes are summed; start probabilities are shown as per-fixture averages.
+
+Run `tools/fetch_sideline_quant.py` manually to refresh the feed, or use the
+updated `collect` GitHub Actions workflow. If the external feed is unavailable,
+the last valid snapshot is preserved and core FPL collection continues.

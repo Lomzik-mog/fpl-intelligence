@@ -9,10 +9,11 @@ import pandas as pd
 import streamlit as st
 
 from tools.minutes_model import build_minutes_projection
+from tools.sideline_quant import load_snapshot as load_sideline_snapshot
 
 st.set_page_config(page_title="FPL Intelligence", layout="wide")
-st.title("🏆 FPL Intelligence Dashboard — v0.8.3")
-st.caption("Minutes Projection v0.1 добавлена. Собственная модель Expected Points пока не реализована.")
+st.title("🏆 FPL Intelligence Dashboard — v0.8.4")
+st.caption("Minutes Projection + внешний benchmark Sideline Quant. Собственная модель Expected Points пока не реализована.")
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
@@ -23,6 +24,7 @@ FIXTURES = DATA_DIR / "latest" / "fixtures.json"
 TEAM_PERF = DATA_DIR / "markstats" / "team_perf_latest.csv"
 PICKS_FILE = DATA_DIR / "latest" / "my_picks.json"
 COLLECTION_STATUS = DATA_DIR / "latest" / "collection_status.json"
+SIDELINE_QUANT = DATA_DIR / "latest" / "sideline_quant.json"
 
 # MarkStats player/team labels differ slightly from official FPL team labels.
 MS_PLAYER_TEAM_TO_FPL = {
@@ -285,6 +287,37 @@ def load_data():
         })
     merged = merged.merge(minutes_projection, on="id", how="left", validate="one_to_one")
 
+    # Sideline Quant is an independent external benchmark. Its feed is at
+    # player-fixture grain; xP and expected minutes are summed across DGW
+    # fixtures, while start probabilities remain per-fixture averages.
+    sideline_metadata = {"status": "missing", "error": None}
+    sideline_columns = [
+        "sq_fixture_count", "sq_xP_gw", "sq_e_mins_gw", "sq_p_start_mean",
+        "sq_p_start60_mean", "sq_p_ge_6", "sq_p_ge_10", "sq_gw_sigma",
+        "sq_gw_p10", "sq_gw_p90", "sq_xg_mean_gw", "sq_xa_mean_gw",
+    ]
+    for column in sideline_columns:
+        merged[column] = float("nan")
+    if SIDELINE_QUANT.exists():
+        try:
+            sideline_rows, sideline_metadata = load_sideline_snapshot(SIDELINE_QUANT, next_gw)
+            sideline_frame = pd.DataFrame(sideline_rows)
+            if sideline_frame.empty or sideline_frame["player_id"].duplicated().any():
+                raise ValueError("Sideline Quant player/GW aggregation is empty or contains duplicate IDs")
+            sideline_frame = sideline_frame.rename(columns={"player_id": "id"})
+            for column in sideline_columns:
+                if column not in sideline_frame.columns:
+                    sideline_frame[column] = float("nan")
+            keep = ["id"] + sideline_columns
+            merged = merged.drop(columns=sideline_columns).merge(
+                sideline_frame[keep], on="id", how="left", validate="one_to_one"
+            )
+            sideline_metadata = {**sideline_metadata, "status": "loaded", "error": None}
+        except Exception as exc:
+            sideline_metadata = {"status": "invalid_or_mismatched", "error": str(exc)}
+    else:
+        sideline_metadata["error"] = "Файл data/latest/sideline_quant.json ещё не загружен"
+
     team_perf_raw = pd.read_csv(TEAM_PERF, encoding="utf-8-sig")
     team_perf_required = {"Team", "xG (11v11)", "xGA (11v11)"}
     missing_team_cols = team_perf_required - set(team_perf_raw.columns)
@@ -408,11 +441,11 @@ def load_data():
         "missing_markstats_names": missing_names,
         "orphan_fpl_ids": orphan_map_ids,
     }
-    return merged, next_gw, event_ids, len(ms), len(valid), mapping_issues, minutes_metadata
+    return merged, next_gw, event_ids, len(ms), len(valid), mapping_issues, minutes_metadata, sideline_metadata
 
 
 try:
-    merged, next_gw, horizon_gws, markstats_count, mapped_count, mapping_issues, minutes_metadata = load_data()
+    merged, next_gw, horizon_gws, markstats_count, mapped_count, mapping_issues, minutes_metadata, sideline_metadata = load_data()
 except Exception as exc:
     st.error(f"Не удалось загрузить данные: {exc}")
     st.stop()
@@ -424,6 +457,8 @@ st.sidebar.metric("Игроки FPL", f"{unique_players}")
 st.sidebar.metric("MarkStats mapping", f"{mapped_count}/{markstats_count}")
 minutes_covered = int(merged["expected_minutes_gw"].notna().sum()) if "expected_minutes_gw" in merged else 0
 st.sidebar.metric("Прогноз минут", f"{minutes_covered}/{unique_players}")
+sq_covered = int(merged["sq_xP_gw"].notna().sum()) if "sq_xP_gw" in merged else 0
+st.sidebar.metric("Sideline Quant", f"{sq_covered}/{unique_players}")
 if minutes_metadata.get("live_gws_available") is not None:
     st.sidebar.caption("Архивы live: " + (", ".join(f"GW{x}" for x in minutes_metadata["live_gws_available"]) or "нет"))
 if mapping_issues["missing_markstats_names"]:
@@ -455,9 +490,33 @@ if COLLECTION_STATUS.exists():
 
 st.info(
     "**Статус моделей:** собственный Expected Points пока не рассчитывается. "
-    "`FPL EP Next` — внешняя оценка из FPL API. `Атака / 90` — индикатор MarkStats, не xP. "
-    "`Прогноз минут GW` — экспериментальная эвристика v0.1 на основе сезонной базы и последних архивов FPL Live."
+    "`FPL EP Next` — оценка FPL API; `SQ xP GW` — независимый прогноз Sideline Quant; "
+    "`Атака / 90` — индикатор MarkStats, не прогноз очков. "
+    "`Прогноз минут GW` — наша экспериментальная эвристика v0.1. Не усредняем независимые прогнозы до исторической проверки."
 )
+if sideline_metadata.get("status") == "loaded":
+    st.caption(
+        f"Внешний benchmark: [Sideline Quant](https://sidelinequant.com/data), "
+        f"GW{sideline_metadata.get('gameweek')}, generated {sideline_metadata.get('generated_at')}, "
+        f"{sideline_metadata.get('n_rows')} fixture rows. Лицензия CC BY 4.0; "
+        "атрибуция: Sideline Quant — https://sidelinequant.com."
+    )
+    accuracy = sideline_metadata.get("model_accuracy") or {}
+    if accuracy:
+        with st.expander("Метрики качества внешней модели Sideline Quant"):
+            st.write(
+                f"MAE: {accuracy.get('mae', '—')} · RMSE: {accuracy.get('rmse', '—')} · "
+                f"n={accuracy.get('n', '—')}"
+            )
+            st.caption(
+                "Метрики относятся к популяции, описанной поставщиком в model_accuracy.population; "
+                "это не доказательство точности на всех игроках и не результат нашей независимой проверки."
+            )
+elif sideline_metadata.get("error"):
+    st.warning(
+        "Внешний прогноз Sideline Quant пока недоступен: " + str(sideline_metadata["error"]) +
+        ". Собственная таблица и FPL EP Next продолжают работать без него."
+    )
 if minutes_metadata.get("error"):
     st.warning("Модель минут не рассчиталась: " + str(minutes_metadata["error"]))
 elif len(minutes_metadata.get("recent_live_gws_available", [])) < 3:
@@ -491,9 +550,16 @@ out = merged[
 if only_ms:
     out = out[out["has_ms"]]
 
-sort_options = ["Атака / 90", "FPL EP Next", "Прогноз минут GW", "Вероятность старта"]
-sort_choice = st.sidebar.selectbox("Сортировать по", sort_options)
+sort_options = [
+    "SQ xP GW", "SQ минуты GW", "SQ шанс старта / матч", "Атака / 90",
+    "FPL EP Next", "Прогноз минут GW", "Вероятность старта",
+]
+default_sort_index = 0 if sideline_metadata.get("status") == "loaded" else 3
+sort_choice = st.sidebar.selectbox("Сортировать по", sort_options, index=default_sort_index)
 sort_col = {
+    "SQ xP GW": "sq_xP_gw",
+    "SQ минуты GW": "sq_e_mins_gw",
+    "SQ шанс старта / матч": "sq_p_start_mean",
     "Атака / 90": "attack_points_per90_proxy",
     "FPL EP Next": "fpl_ep_next",
     "Прогноз минут GW": "expected_minutes_gw",
@@ -514,13 +580,17 @@ with tab_main:
         "web_name", "team_name", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw", "opponents_5gw", "fixtures_5gw",
         "minutes", "expected_minutes_gw", "start_probability_per_fixture",
+        "sq_e_mins_gw", "sq_p_start_mean", "sq_p_start60_mean", "sq_xP_gw",
+        "sq_p_ge_6", "sq_p_ge_10", "sq_gw_p10", "sq_gw_p90",
         "recent_sample_fixtures", "confidence", "NPxG_per90", "OPxA_per90", "SPxA_per90",
         "attack_points_per90_proxy", "fpl_ep_next", "selected_by_percent_num",
     ]
     headers = [
         "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
         "Сложн. 1 GW", "Сложн. 5 GW", "Календарь 5 GW", "Матчей 5 GW",
-        "Минуты сезон", "Прогноз минут GW", "Шанс старта / матч %",
+        "Минуты сезон", "Наша модель: минуты GW", "Наш шанс старта / матч %",
+        "SQ минуты GW", "SQ шанс старта / матч %", "SQ шанс 60+ / матч %", "SQ xP GW",
+        "SQ вероятность 6+ %", "SQ вероятность 10+ %", "SQ GW P10", "SQ GW P90",
         "История (матчей)", "Надёжность минут", "NPxG/90", "OPxA/90", "SPxA/90",
         "Атака / 90", "FPL EP Next", "Ownership %",
     ]
@@ -528,10 +598,13 @@ with tab_main:
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
     for column in [
-        "Сложн. 1 GW", "Сложн. 5 GW", "Прогноз минут GW", "Шанс старта / матч %",
+        "Сложн. 1 GW", "Сложн. 5 GW", "Наша модель: минуты GW", "Наш шанс старта / матч %",
+        "SQ минуты GW", "SQ xP GW", "SQ GW P10", "SQ GW P90",
         "NPxG/90", "OPxA/90", "SPxA/90", "Атака / 90", "FPL EP Next", "Ownership %",
     ]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
+    for column in ["SQ шанс старта / матч %", "SQ шанс 60+ / матч %", "SQ вероятность 6+ %", "SQ вероятность 10+ %"]:
+        df_display[column] = (pd.to_numeric(df_display[column], errors="coerce") * 100.0).round(1)
     st.header(f"📊 Игроки на GW {next_gw}")
     st.caption(f"Показано: **{len(df_display)}** игроков · MarkStats: {with_ms} из {markstats_count} сопоставлены с уникальными FPL ID")
     st.caption("Прогноз минут — ожидание на весь целевой GW; для DGW учитываются оба матча. Надёжность отражает только доступность истории, а не статистически откалиброванную точность.")
@@ -587,20 +660,25 @@ with tab_team:
                     pick_display = team_df[[
                         "squad_position", "Роль", "web_name", "team_name", "position",
                         "Капитан", "Вице", "price", "minutes", "expected_minutes_gw",
-                        "start_probability_per_fixture", "confidence", "fpl_ep_next",
+                        "start_probability_per_fixture", "sq_e_mins_gw", "sq_p_start_mean",
+                        "sq_xP_gw", "sq_p_ge_6", "sq_p_ge_10", "confidence", "fpl_ep_next",
                         "fixture_difficulty", "difficulty_5gw",
                     ]].copy()
                     pick_display.columns = [
                         "Позиция в заявке", "Роль", "Игрок", "Клуб", "Поз", "C", "VC",
-                        "Цена", "Минуты сезон", "Прогноз минут GW", "Шанс старта / матч %",
-                        "Надёжность минут", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
+                        "Цена", "Минуты сезон", "Наша модель: минуты GW", "Наш шанс старта / матч %",
+                        "SQ минуты GW", "SQ шанс старта / матч %", "SQ xP GW",
+                        "SQ вероятность 6+ %", "SQ вероятность 10+ %", "Надёжность минут",
+                        "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
                     ]
                     pick_display["Цена"] = pick_display["Цена"].apply(fmt_price)
                     for column in [
-                        "Прогноз минут GW", "Шанс старта / матч %", "FPL EP Next",
-                        "Сложн. 1 GW", "Сложн. 5 GW",
+                        "Наша модель: минуты GW", "Наш шанс старта / матч %", "SQ минуты GW",
+                        "SQ xP GW", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
                     ]:
                         pick_display[column] = pd.to_numeric(pick_display[column], errors="coerce").round(2)
+                    for column in ["SQ шанс старта / матч %", "SQ вероятность 6+ %", "SQ вероятность 10+ %"]:
+                        pick_display[column] = (pd.to_numeric(pick_display[column], errors="coerce") * 100.0).round(1)
                     st.dataframe(pick_display, use_container_width=True, hide_index=True)
 
                     starting_types = team_df.loc[team_df["squad_position"] <= 11, "pick_element_type"].value_counts().to_dict()

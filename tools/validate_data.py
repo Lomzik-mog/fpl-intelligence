@@ -236,6 +236,40 @@ def main() -> int:
     if len(valid_live_gws) < 3:
         warnings.append(f"Для модели минут доступно только {len(valid_live_gws)} архивов FPL Live; желательно не менее 3–5")
 
+    # Optional Sideline Quant open projection snapshot. Its fields are not
+    # required for the rest of the dashboard; mismatched target GWs are warnings.
+    sideline_path = DATA / "latest" / "sideline_quant.json"
+    if sideline_path.exists():
+        try:
+            sideline = read_json(sideline_path)
+            meta = sideline.get("metadata", {})
+            rows = sideline.get("rows", [])
+            sq_gw = int(meta.get("gameweek", -1))
+            if not rows:
+                errors.append("sideline_quant.json: пустой список rows")
+            elif next_gw is not None and sq_gw != next_gw:
+                warnings.append(f"Sideline Quant snapshot GW{sq_gw}, целевой FPL GW{next_gw}: внешний прогноз не будет подключён")
+            pairs = [(int(row["player_id"]), int(row["fixture_id"])) for row in rows]
+            if len(pairs) != len(set(pairs)):
+                errors.append("sideline_quant.json: повторяются пары player_id/fixture_id")
+            for row in rows:
+                if int(row.get("gameweek", -1)) != sq_gw:
+                    errors.append("sideline_quant.json: gameweek строки не совпадает с metadata")
+                    break
+                minutes = float(row.get("e_mins"))
+                if not 0 <= minutes <= 90:
+                    errors.append("sideline_quant.json: e_mins вне диапазона 0–90 на матч")
+                    break
+            if meta.get("licence") != "CC BY 4.0" or "Sideline Quant" not in str(meta.get("attribution", "")):
+                errors.append("sideline_quant.json: отсутствует ожидаемая лицензия/атрибуция Sideline Quant")
+            if len(rows) != int(meta.get("n_rows", len(rows))):
+                errors.append("sideline_quant.json: n_rows не совпадает с количеством строк")
+            print(f"Sideline Quant: GW{sq_gw} · rows={len(rows)} · players={len({p[0] for p in pairs})}")
+        except Exception as exc:
+            errors.append(f"sideline_quant.json: не удалось проверить snapshot ({exc})")
+    else:
+        warnings.append("Sideline Quant feed не загружен; внешний benchmark отключён")
+
     history_path = DATA / "history" / "bootstrap_daily.csv"
     if history_path.exists():
         _, history_rows = read_csv(history_path)
