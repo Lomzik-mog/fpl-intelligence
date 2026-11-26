@@ -1,4 +1,4 @@
-name: collect
+﻿name: collect
 
 on:
   workflow_dispatch:
@@ -42,6 +42,9 @@ jobs:
 
       - name: Validate local data snapshot
         run: python tools/validate_data.py
+
+      - name: Archive pre-match forecast snapshot
+        run: python tools/forecast_archive.py --trigger github_actions_collect
 
       - name: Commit snapshots
         run: |
