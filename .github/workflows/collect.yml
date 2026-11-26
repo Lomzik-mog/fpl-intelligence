@@ -1,4 +1,4 @@
-﻿name: collect
+name: collect
 
 on:
   workflow_dispatch:
@@ -45,6 +45,14 @@ jobs:
 
       - name: Archive pre-match forecast snapshot
         run: python tools/forecast_archive.py --trigger github_actions_collect
+
+      - name: Extract actuals for finished gameweeks
+        continue-on-error: true
+        run: python tools/run_backtest_pipeline.py actuals
+
+      - name: Run forecast backtest
+        continue-on-error: true
+        run: python tools/run_backtest_pipeline.py backtest
 
       - name: Commit snapshots
         run: |
