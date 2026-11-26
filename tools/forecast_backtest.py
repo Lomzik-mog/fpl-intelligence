@@ -1,4 +1,4 @@
-﻿"""Этап 4: движок сверки прогнозов с фактом и расчёта метрик бэктеста.
+"""Этап 4: движок сверки прогнозов с фактом и расчёта метрик бэктеста.
 
 Сопоставляет data/forecasts/gwXX/*.json (последний pre-match снимок)
 с data/actuals/gwXX/actuals_gwXX.json по fpl_id и считает:
@@ -100,10 +100,17 @@ def _players(doc):
     return doc.get("players") or doc.get("rows") or []
 
 
+def _meta(snap):
+    """Метаданные снимка: в схеме v1 лежат во вложенном блоке 'snapshot'."""
+    m = snap.get("snapshot")
+    return m if isinstance(m, dict) else snap
+
+
 def select_snapshot(forecasts_gw_dir: Path, gw: int, explicit: Path | None = None):
     if explicit is not None:
         snap = json.loads(Path(explicit).read_text(encoding="utf-8"))
-        if snap.get("target_gw") != gw or snap.get("is_pre_match") is not True:
+        meta = _meta(snap)
+        if meta.get("target_gw") != gw or meta.get("is_pre_match") is not True:
             raise ValueError(f"Явный снимок не подходит для GW{gw}: {explicit}")
         return snap, Path(explicit)
 
@@ -115,8 +122,9 @@ def select_snapshot(forecasts_gw_dir: Path, gw: int, explicit: Path | None = Non
             except Exception as e:
                 print(f"Битый снимок пропущен: {p.name} ({e})", file=sys.stderr)
                 continue
-            if snap.get("is_pre_match") is True and snap.get("target_gw") == gw:
-                candidates.append((_ts_key(snap.get("generated_at_utc")), p, snap))
+            meta = _meta(snap)
+            if meta.get("is_pre_match") is True and meta.get("target_gw") == gw:
+                candidates.append((_ts_key(meta.get("generated_at_utc")), p, snap))
     if not candidates:
         return None, None
     candidates.sort(key=lambda t: t[0])
@@ -304,7 +312,7 @@ def backtest_gw(data_dir: Path, gw: int, explicit_forecast=None, out_dir: Path |
         "gameweek": gw,
         "generated_at_utc": _now_utc(),
         "forecast_file": str(spath),
-        "forecast_generated_at_utc": snap.get("generated_at_utc"),
+        "forecast_generated_at_utc": _meta(snap).get("generated_at_utc"),
         "actuals_file": str(apath),
         "sq_start_metric": "start_prob_mean (fallback: start60_prob_mean, см. sq_start_source)",
         **block,
@@ -375,7 +383,7 @@ def main():
         ap.error("--forecast-file требует ровно один --gameweeks")
     if args.forecast_file and not gws:
         snap = json.loads(Path(args.forecast_file).read_text(encoding="utf-8"))
-        gws = [snap["target_gw"]]
+        gws = [_meta(snap)["target_gw"]]
 
     reports, summary = run_backtest(data_dir, gws, Path(args.out_dir) if args.out_dir else None,
                                     Path(args.forecast_file) if args.forecast_file else None)
