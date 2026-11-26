@@ -1,0 +1,9 @@
+{
+  "entry_id": 7443730,
+  "event": 11,
+  "fetched_at_utc": "2026-11-26T13:03:45.504793+00:00",
+  "source": "public_fpl_entry_event_picks",
+  "authenticated": false,
+  "picks_count": 15,
+  "note": "Public locked squad snapshot. Transfers/draft changes for a future GW are not visible before that GW deadline."
+}
