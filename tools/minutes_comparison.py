@@ -132,37 +132,72 @@ def build_minutes_comparison(
     return result
 
 
-def summarize_minutes_comparison(frame: pd.DataFrame) -> dict[str, Any]:
+
+def summarize_minutes_comparison(
+    frame: pd.DataFrame,
+    large_gap_minutes: float = LARGE_GAP_MINUTES,
+) -> dict[str, Any]:
     """Return descriptive inter-model agreement statistics, never accuracy claims."""
     if "minutes_comparable" not in frame:
         raise ValueError("Сначала вызови build_minutes_comparison")
+
     comparable = frame.loc[frame["minutes_comparable"]].copy()
-    abs_diff = pd.to_numeric(comparable.get("minutes_abs_diff"), errors="coerce" ).dropna()
-    start_diff = pd.to_numeric(
-        comparable.get("start_probability_abs_diff_pp"), errors="coerce"
+
+    signed_diff = pd.to_numeric(
+        comparable["minutes_diff_ours_minus_sq"], errors="coerce"
     ).dropna()
+
+    abs_diff = signed_diff.abs()
+
+    start_diff = pd.to_numeric(
+        comparable["start_probability_abs_diff_pp"], errors="coerce"
+    ).dropna()
+
     total_with_fixtures = int(
-        (pd.to_numeric(frame.get("target_fixture_count"), errors="coerce") > 0).sum()
+        (pd.to_numeric(frame["target_fixture_count"], errors="coerce") > 0).sum()
     )
-    n = int(abs_diff.count())
+
+    n = int(signed_diff.count())
 
     def pct(count: int, denom: int) -> float | None:
         return (100.0 * count / denom) if denom else None
 
     within_10 = int((abs_diff <= CLOSE_MINUTES).sum())
-    within_20 = int((abs_diff <= LARGE_GAP_MINUTES).sum())
-    over_20 = int((abs_diff > LARGE_GAP_MINUTES).sum())
+    within_20 = int((abs_diff <= large_gap_minutes).sum())
+
+    # Positive delta: our model predicts more minutes.
+    # Negative delta: Sideline Quant predicts more minutes.
+    ours_higher = int((signed_diff > large_gap_minutes).sum())
+    sq_higher = int((signed_diff < -large_gap_minutes).sum())
+
     return {
         "players_comparable": n,
         "players_with_target_fixtures": total_with_fixtures,
         "coverage_pct": pct(n, total_with_fixtures),
+
         "mean_abs_minutes_difference": float(abs_diff.mean()) if n else None,
         "median_abs_minutes_difference": float(abs_diff.median()) if n else None,
+        "mean_signed_minutes_difference": float(signed_diff.mean()) if n else None,
+
         "within_10_minutes": within_10,
         "within_10_minutes_pct": pct(within_10, n),
+
         "within_20_minutes": within_20,
         "within_20_minutes_pct": pct(within_20, n),
-        "over_20_minutes": over_20,
-        "over_20_minutes_pct": pct(over_20, n),
-        "mean_abs_start_probability_difference_pp": float(start_diff.mean()) if len(start_diff) else None,
+
+        "over_20_minutes": int((abs_diff > large_gap_minutes).sum()),
+        "over_20_minutes_pct": pct(
+            int((abs_diff > large_gap_minutes).sum()), n
+        ),
+
+        "ours_higher_over_20": ours_higher,
+        "ours_higher_over_20_pct": pct(ours_higher, n),
+
+        "sq_higher_over_20": sq_higher,
+        "sq_higher_over_20_pct": pct(sq_higher, n),
+
+        "mean_abs_start_probability_difference_pp": (
+            float(start_diff.mean()) if len(start_diff) else None
+        ),
     }
+
