@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import json
@@ -10,7 +11,11 @@ import streamlit as st
 
 from tools.minutes_model import build_minutes_projection
 from tools.sideline_quant import load_snapshot as load_sideline_snapshot
-from tools.minutes_comparison import build_minutes_comparison, summarize_minutes_comparison
+from tools.minutes_comparison import (
+    LARGE_GAP_MINUTES,
+    build_minutes_comparison,
+    summarize_minutes_comparison,
+)
 
 st.set_page_config(page_title="FPL Intelligence", layout="wide")
 st.title("🏆 FPL Intelligence Dashboard — v0.8.5")
@@ -56,9 +61,9 @@ def norm(value: object) -> str:
     return re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
 
 
-
 def norm_series(series: pd.Series) -> pd.Series:
     return series.fillna("").astype(str).map(norm)
+
 
 def read_json(path: Path):
     with path.open("r", encoding="utf-8") as file:
@@ -765,27 +770,99 @@ with tab_compare:
         median_abs = comparison_summary["median_abs_minutes_difference"]
         c2.metric("Среднее |расхождение|", f"{mean_abs:.1f} мин" if mean_abs is not None else "—")
         c3.metric("Медиана |расхождения|", f"{median_abs:.1f} мин" if median_abs is not None else "—")
-        c4.metric("Расхождение >20 мин", comparison_summary["over_20_minutes"])
+        c4.metric(f"Расхождение >{LARGE_GAP_MINUTES:g} мин", comparison_summary["over_20_minutes"])
 
         if comparison_summary["coverage_pct"] is not None:
             st.caption(
                 f"Покрытие сравнения: {comparison_summary['coverage_pct']:.1f}% игроков с матчем в GW. "
                 f"В пределах 10 минут: {comparison_summary['within_10_minutes']} из {comparison_summary['players_comparable']}; "
-                f"в пределах 20 минут: {comparison_summary['within_20_minutes']} из {comparison_summary['players_comparable']}."
+                f"в пределах {LARGE_GAP_MINUTES:g} минут: {comparison_summary['within_20_minutes']} из {comparison_summary['players_comparable']}."
             )
         start_gap = comparison_summary["mean_abs_start_probability_difference_pp"]
         if start_gap is not None:
             st.caption(f"Среднее абсолютное расхождение вероятности старта: {start_gap:.1f} процентного пункта.")
 
+        # Направление расхождений: положительное значение означает,
+        # что наша модель прогнозирует больше минут, отрицательное — что SQ.
+        comparable_data = merged.loc[merged["minutes_comparable"]].copy()
+        comparable_data["minutes_diff_ours_minus_sq"] = pd.to_numeric(
+            comparable_data["minutes_diff_ours_minus_sq"], errors="coerce"
+        )
+        comparable_data = comparable_data.dropna(subset=["minutes_diff_ours_minus_sq"])
+        signed_differences = comparable_data["minutes_diff_ours_minus_sq"]
+        signed_mean = float(signed_differences.mean()) if not signed_differences.empty else None
+        ours_higher = int((signed_differences > LARGE_GAP_MINUTES).sum())
+        sq_higher = int((signed_differences < -LARGE_GAP_MINUTES).sum())
+
+        st.subheader("Направление расхождений")
+        d1, d2, d3 = st.columns(3)
+        d1.metric(
+            "Среднее Δ (наша − SQ)",
+            f"{signed_mean:+.1f} мин" if signed_mean is not None else "—",
+        )
+        d2.metric(
+            f"Наша модель выше SQ >{LARGE_GAP_MINUTES:g} мин",
+            ours_higher,
+        )
+        d3.metric(
+            f"SQ выше нашей модели >{LARGE_GAP_MINUTES:g} мин",
+            sq_higher,
+        )
+
+        # Разбивка расхождений по игровым позициям.
+        if not comparable_data.empty:
+            position_summary = (
+                comparable_data.groupby("position")["minutes_diff_ours_minus_sq"]
+                .agg(
+                    players="count",
+                    mean_delta="mean",
+                    mean_abs_delta=lambda values: values.abs().mean(),
+                )
+                .reindex(["GK", "DEF", "MID", "ATT"])
+            )
+            position_summary["ours_higher"] = comparable_data.groupby("position")[
+                "minutes_diff_ours_minus_sq"
+            ].apply(lambda values: int((values > LARGE_GAP_MINUTES).sum())).reindex(
+                ["GK", "DEF", "MID", "ATT"]
+            )
+            position_summary["sq_higher"] = comparable_data.groupby("position")[
+                "minutes_diff_ours_minus_sq"
+            ].apply(lambda values: int((values < -LARGE_GAP_MINUTES).sum())).reindex(
+                ["GK", "DEF", "MID", "ATT"]
+            )
+            position_summary = position_summary.dropna(subset=["players"]).reset_index()
+            position_summary.columns = [
+                "Позиция",
+                "Игроков",
+                "Среднее Δ, мин",
+                "Среднее |Δ|, мин",
+                f"Наша модель выше >{LARGE_GAP_MINUTES:g} мин",
+                f"SQ выше >{LARGE_GAP_MINUTES:g} мин",
+            ]
+            for column in ["Среднее Δ, мин", "Среднее |Δ|, мин"]:
+                position_summary[column] = position_summary[column].round(1)
+
+            st.subheader("Расхождения по позициям")
+            st.dataframe(
+                position_summary,
+                use_container_width=True,
+                hide_index=True,
+            )
+
         comparison_filter = st.selectbox(
             "Какие игроки показать",
-            ["Все сравнимые", "Сильное расхождение (>20 мин)", "Близкое совпадение (≤10 мин)", "Не сравниваются"],
+            [
+                "Все сравнимые",
+                f"Сильное расхождение (>{LARGE_GAP_MINUTES:g} мин)",
+                "Близкое совпадение (≤10 мин)",
+                "Не сравниваются",
+            ],
             key="minutes_comparison_filter",
         )
         if comparison_filter == "Все сравнимые":
             compare_view = merged.loc[merged["minutes_comparable"]].copy()
-        elif comparison_filter == "Сильное расхождение (>20 мин)":
-            compare_view = merged.loc[merged["minutes_comparable"] & (merged["minutes_abs_diff"] > 20)].copy()
+        elif comparison_filter == f"Сильное расхождение (>{LARGE_GAP_MINUTES:g} мин)":
+            compare_view = merged.loc[merged["minutes_comparable"] & (merged["minutes_abs_diff"] > LARGE_GAP_MINUTES)].copy()
         elif comparison_filter == "Близкое совпадение (≤10 мин)":
             compare_view = merged.loc[merged["minutes_comparable"] & (merged["minutes_abs_diff"] <= 10)].copy()
         else:
@@ -823,8 +900,9 @@ with tab_compare:
                 st.dataframe(compare_display, use_container_width=True, hide_index=True)
 
         st.info(
-            "Пороговые категории — описательные: ≤10 минут означает близкие прогнозы, "
-            "10–20 минут — умеренное расхождение, >20 минут — существенное. "
+            f"Пороговые категории — описательные: ≤10 минут означает близкие прогнозы, "
+            f"свыше 10 и до {LARGE_GAP_MINUTES:g} минут — умеренное расхождение, "
+            f">{LARGE_GAP_MINUTES:g} минут — существенное. "
             "Это не вероятностные интервалы и не рейтинг качества моделей."
         )
 
