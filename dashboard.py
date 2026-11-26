@@ -8,9 +8,11 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from tools.minutes_model import build_minutes_projection
+
 st.set_page_config(page_title="FPL Intelligence", layout="wide")
-st.title("🏆 FPL Intelligence Dashboard — v0.8.2")
-st.caption("Патч целостности данных для ветки v0.8.1. Собственная модель Expected Points пока не реализована.")
+st.title("🏆 FPL Intelligence Dashboard — v0.8.3")
+st.caption("Minutes Projection v0.1 добавлена. Собственная модель Expected Points пока не реализована.")
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
@@ -250,6 +252,39 @@ def load_data():
     if not isinstance(fixtures, list):
         raise ValueError("fixtures.json должен содержать список матчей")
 
+    # Minutes v0.1 is deliberately separate from xP. It uses season-to-date
+    # baseline plus the most recent archived FPL live team fixtures.
+    try:
+        minutes_projection, minutes_metadata = build_minutes_projection(
+            bootstrap=boot,
+            fixtures=fixtures,
+            history_dir=DATA_DIR / "history",
+            target_gw=next_gw,
+            lookback_fixtures=5,
+        )
+    except Exception as exc:
+        minutes_metadata = {"error": str(exc), "model_version": "minutes-v0.1"}
+        minutes_projection = pd.DataFrame({
+            "id": players["id"],
+            "target_fixture_count": None,
+            "expected_minutes_per_fixture": None,
+            "expected_minutes_gw": None,
+            "start_probability_per_fixture": None,
+            "start_probability_any_gw": None,
+            "expected_starts_gw": None,
+            "recent_minutes_per_fixture": None,
+            "recent_start_probability": None,
+            "recent_sample_fixtures": 0,
+            "recent_coverage_pct": 0.0,
+            "season_minutes_per_fixture": None,
+            "availability_pct": None,
+            "confidence": "Нет данных",
+            "projection_status": "Model error",
+            "availability_note": str(exc),
+            "model_version": "minutes-v0.1",
+        })
+    merged = merged.merge(minutes_projection, on="id", how="left", validate="one_to_one")
+
     team_perf_raw = pd.read_csv(TEAM_PERF, encoding="utf-8-sig")
     team_perf_required = {"Team", "xG (11v11)", "xGA (11v11)"}
     missing_team_cols = team_perf_required - set(team_perf_raw.columns)
@@ -373,11 +408,11 @@ def load_data():
         "missing_markstats_names": missing_names,
         "orphan_fpl_ids": orphan_map_ids,
     }
-    return merged, next_gw, event_ids, len(ms), len(valid), mapping_issues
+    return merged, next_gw, event_ids, len(ms), len(valid), mapping_issues, minutes_metadata
 
 
 try:
-    merged, next_gw, horizon_gws, markstats_count, mapped_count, mapping_issues = load_data()
+    merged, next_gw, horizon_gws, markstats_count, mapped_count, mapping_issues, minutes_metadata = load_data()
 except Exception as exc:
     st.error(f"Не удалось загрузить данные: {exc}")
     st.stop()
@@ -387,6 +422,10 @@ with_ms = merged.loc[merged["has_ms"], "id"].nunique()
 
 st.sidebar.metric("Игроки FPL", f"{unique_players}")
 st.sidebar.metric("MarkStats mapping", f"{mapped_count}/{markstats_count}")
+minutes_covered = int(merged["expected_minutes_gw"].notna().sum()) if "expected_minutes_gw" in merged else 0
+st.sidebar.metric("Прогноз минут", f"{minutes_covered}/{unique_players}")
+if minutes_metadata.get("live_gws_available") is not None:
+    st.sidebar.caption("Архивы live: " + (", ".join(f"GW{x}" for x in minutes_metadata["live_gws_available"]) or "нет"))
 if mapping_issues["missing_markstats_names"]:
     st.warning(
         f"В player_map.csv пока нет сопоставлений для {len(mapping_issues['missing_markstats_names'])} "
@@ -415,10 +454,20 @@ if COLLECTION_STATUS.exists():
         st.sidebar.warning("Не удалось прочитать collection_status.json")
 
 st.info(
-    "**Важно:** собственный Expected Points пока не рассчитывается. "
-    "`FPL EP Next` — оценка из FPL API. `Атака / 90` — индикатор атакующего вклада "
-    "по MarkStats, а не прогноз очков следующего тура."
+    "**Статус моделей:** собственный Expected Points пока не рассчитывается. "
+    "`FPL EP Next` — внешняя оценка из FPL API. `Атака / 90` — индикатор MarkStats, не xP. "
+    "`Прогноз минут GW` — экспериментальная эвристика v0.1 на основе сезонной базы и последних архивов FPL Live."
 )
+if minutes_metadata.get("error"):
+    st.warning("Модель минут не рассчиталась: " + str(minutes_metadata["error"]))
+elif len(minutes_metadata.get("recent_live_gws_available", [])) < 3:
+    recent_available = minutes_metadata.get("recent_live_gws_available", [])
+    recent_considered = minutes_metadata.get("recent_finished_gws", [])
+    st.warning(
+        "В последних завершённых турах неполный архив FPL Live: "
+        f"доступны {recent_available or 'нет'}, рассматриваются {recent_considered or 'нет'}. "
+        "Прогноз минут пока имеет низкую надёжность."
+    )
 
 st.sidebar.header("Фильтры")
 pos_filter = st.sidebar.multiselect(
@@ -442,8 +491,14 @@ out = merged[
 if only_ms:
     out = out[out["has_ms"]]
 
-sort_choice = st.sidebar.selectbox("Сортировать по", ["Атака / 90", "FPL EP Next"])
-sort_col = "attack_points_per90_proxy" if sort_choice == "Атака / 90" else "fpl_ep_next"
+sort_options = ["Атака / 90", "FPL EP Next", "Прогноз минут GW", "Вероятность старта"]
+sort_choice = st.sidebar.selectbox("Сортировать по", sort_options)
+sort_col = {
+    "Атака / 90": "attack_points_per90_proxy",
+    "FPL EP Next": "fpl_ep_next",
+    "Прогноз минут GW": "expected_minutes_gw",
+    "Вероятность старта": "start_probability_per_fixture",
+}[sort_choice]
 out_sorted = out.sort_values(sort_col, ascending=False, na_position="last")
 
 
@@ -458,22 +513,28 @@ with tab_main:
     display_columns = [
         "web_name", "team_name", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw", "opponents_5gw", "fixtures_5gw",
-        "minutes", "NPxG_per90", "OPxA_per90", "SPxA_per90",
+        "minutes", "expected_minutes_gw", "start_probability_per_fixture",
+        "recent_sample_fixtures", "confidence", "NPxG_per90", "OPxA_per90", "SPxA_per90",
         "attack_points_per90_proxy", "fpl_ep_next", "selected_by_percent_num",
     ]
     headers = [
         "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
         "Сложн. 1 GW", "Сложн. 5 GW", "Календарь 5 GW", "Матчей 5 GW",
-        "Минуты сезон", "NPxG/90", "OPxA/90", "SPxA/90",
+        "Минуты сезон", "Прогноз минут GW", "Шанс старта / матч %",
+        "История (матчей)", "Надёжность минут", "NPxG/90", "OPxA/90", "SPxA/90",
         "Атака / 90", "FPL EP Next", "Ownership %",
     ]
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
-    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "NPxG/90", "OPxA/90", "SPxA/90", "Атака / 90", "FPL EP Next", "Ownership %"]:
+    for column in [
+        "Сложн. 1 GW", "Сложн. 5 GW", "Прогноз минут GW", "Шанс старта / матч %",
+        "NPxG/90", "OPxA/90", "SPxA/90", "Атака / 90", "FPL EP Next", "Ownership %",
+    ]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
     st.header(f"📊 Игроки на GW {next_gw}")
     st.caption(f"Показано: **{len(df_display)}** игроков · MarkStats: {with_ms} из {markstats_count} сопоставлены с уникальными FPL ID")
+    st.caption("Прогноз минут — ожидание на весь целевой GW; для DGW учитываются оба матча. Надёжность отражает только доступность истории, а не статистически откалиброванную точность.")
     st.dataframe(df_display, use_container_width=True, hide_index=True)
 
 with tab_team:
@@ -525,15 +586,20 @@ with tab_team:
 
                     pick_display = team_df[[
                         "squad_position", "Роль", "web_name", "team_name", "position",
-                        "Капитан", "Вице", "price", "minutes", "fpl_ep_next",
+                        "Капитан", "Вице", "price", "minutes", "expected_minutes_gw",
+                        "start_probability_per_fixture", "confidence", "fpl_ep_next",
                         "fixture_difficulty", "difficulty_5gw",
                     ]].copy()
                     pick_display.columns = [
                         "Позиция в заявке", "Роль", "Игрок", "Клуб", "Поз", "C", "VC",
-                        "Цена", "Минуты сезон", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
+                        "Цена", "Минуты сезон", "Прогноз минут GW", "Шанс старта / матч %",
+                        "Надёжность минут", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
                     ]
                     pick_display["Цена"] = pick_display["Цена"].apply(fmt_price)
-                    for column in ["FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW"]:
+                    for column in [
+                        "Прогноз минут GW", "Шанс старта / матч %", "FPL EP Next",
+                        "Сложн. 1 GW", "Сложн. 5 GW",
+                    ]:
                         pick_display[column] = pd.to_numeric(pick_display[column], errors="coerce").round(2)
                     st.dataframe(pick_display, use_container_width=True, hide_index=True)
 
