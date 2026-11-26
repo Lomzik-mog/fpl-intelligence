@@ -10,10 +10,11 @@ import streamlit as st
 
 from tools.minutes_model import build_minutes_projection
 from tools.sideline_quant import load_snapshot as load_sideline_snapshot
+from tools.minutes_comparison import build_minutes_comparison, summarize_minutes_comparison
 
 st.set_page_config(page_title="FPL Intelligence", layout="wide")
-st.title("🏆 FPL Intelligence Dashboard — v0.8.4")
-st.caption("Minutes Projection + внешний benchmark Sideline Quant. Собственная модель Expected Points пока не реализована.")
+st.title("🏆 FPL Intelligence Dashboard — v0.8.5")
+st.caption("Minutes Comparison: собственная модель минут vs Sideline Quant. Собственная модель Expected Points пока не реализована.")
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
@@ -437,6 +438,9 @@ def load_data():
         merged["NPxG_per90"] * merged["position"].map(GOAL_POINTS)
         + (merged["OPxA_per90"] + merged["SPxA_per90"]) * 3
     )
+    # Compare only same-GW, same-fixture-coverage projections. Missing provider
+    # rows and Blank GWs remain missing rather than being converted to zero.
+    merged = build_minutes_comparison(merged)
     mapping_issues = {
         "missing_markstats_names": missing_names,
         "orphan_fpl_ids": orphan_map_ids,
@@ -459,6 +463,8 @@ minutes_covered = int(merged["expected_minutes_gw"].notna().sum()) if "expected_
 st.sidebar.metric("Прогноз минут", f"{minutes_covered}/{unique_players}")
 sq_covered = int(merged["sq_xP_gw"].notna().sum()) if "sq_xP_gw" in merged else 0
 st.sidebar.metric("Sideline Quant", f"{sq_covered}/{unique_players}")
+comparison_covered = int(merged["minutes_comparable"].sum())
+st.sidebar.metric("Сравнимые прогнозы минут", f"{comparison_covered}/{unique_players}")
 if minutes_metadata.get("live_gws_available") is not None:
     st.sidebar.caption("Архивы live: " + (", ".join(f"GW{x}" for x in minutes_metadata["live_gws_available"]) or "нет"))
 if mapping_issues["missing_markstats_names"]:
@@ -551,15 +557,16 @@ if only_ms:
     out = out[out["has_ms"]]
 
 sort_options = [
-    "SQ xP GW", "SQ минуты GW", "SQ шанс старта / матч", "Атака / 90",
-    "FPL EP Next", "Прогноз минут GW", "Вероятность старта",
+    "SQ xP GW", "SQ минуты GW", "SQ шанс старта / матч", "Расхождение минут",
+    "Атака / 90", "FPL EP Next", "Прогноз минут GW", "Вероятность старта",
 ]
-default_sort_index = 0 if sideline_metadata.get("status") == "loaded" else 3
+default_sort_index = 0 if sideline_metadata.get("status") == "loaded" else 4
 sort_choice = st.sidebar.selectbox("Сортировать по", sort_options, index=default_sort_index)
 sort_col = {
     "SQ xP GW": "sq_xP_gw",
     "SQ минуты GW": "sq_e_mins_gw",
     "SQ шанс старта / матч": "sq_p_start_mean",
+    "Расхождение минут": "minutes_abs_diff",
     "Атака / 90": "attack_points_per90_proxy",
     "FPL EP Next": "fpl_ep_next",
     "Прогноз минут GW": "expected_minutes_gw",
@@ -572,7 +579,7 @@ def fmt_price(value):
     return "—" if pd.isna(value) else f"£{value:.1f}m"
 
 
-tab_main, tab_team = st.tabs(["📊 Общий пул игроков", "👤 Моя команда (Entry 7443730)"])
+tab_main, tab_team, tab_compare = st.tabs(["📊 Общий пул игроков", "👤 Моя команда (Entry 7443730)", "⏱ Сравнение минут"])
 
 with tab_main:
     df_work = out_sorted if show_all else out_sorted.head(25)
@@ -580,7 +587,8 @@ with tab_main:
         "web_name", "team_name", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw", "opponents_5gw", "fixtures_5gw",
         "minutes", "expected_minutes_gw", "start_probability_per_fixture",
-        "sq_e_mins_gw", "sq_p_start_mean", "sq_p_start60_mean", "sq_xP_gw",
+        "sq_e_mins_gw", "minutes_diff_ours_minus_sq", "minutes_abs_diff", "minutes_agreement",
+        "sq_p_start_mean", "sq_p_start60_mean", "sq_xP_gw",
         "sq_p_ge_6", "sq_p_ge_10", "sq_gw_p10", "sq_gw_p90",
         "recent_sample_fixtures", "confidence", "NPxG_per90", "OPxA_per90", "SPxA_per90",
         "attack_points_per90_proxy", "fpl_ep_next", "selected_by_percent_num",
@@ -589,7 +597,8 @@ with tab_main:
         "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
         "Сложн. 1 GW", "Сложн. 5 GW", "Календарь 5 GW", "Матчей 5 GW",
         "Минуты сезон", "Наша модель: минуты GW", "Наш шанс старта / матч %",
-        "SQ минуты GW", "SQ шанс старта / матч %", "SQ шанс 60+ / матч %", "SQ xP GW",
+        "SQ минуты GW", "Δ минут (наша − SQ)", "|Δ| минут", "Согласие моделей",
+        "SQ шанс старта / матч %", "SQ шанс 60+ / матч %", "SQ xP GW",
         "SQ вероятность 6+ %", "SQ вероятность 10+ %", "SQ GW P10", "SQ GW P90",
         "История (матчей)", "Надёжность минут", "NPxG/90", "OPxA/90", "SPxA/90",
         "Атака / 90", "FPL EP Next", "Ownership %",
@@ -599,7 +608,7 @@ with tab_main:
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
     for column in [
         "Сложн. 1 GW", "Сложн. 5 GW", "Наша модель: минуты GW", "Наш шанс старта / матч %",
-        "SQ минуты GW", "SQ xP GW", "SQ GW P10", "SQ GW P90",
+        "SQ минуты GW", "Δ минут (наша − SQ)", "|Δ| минут", "SQ xP GW", "SQ GW P10", "SQ GW P90",
         "NPxG/90", "OPxA/90", "SPxA/90", "Атака / 90", "FPL EP Next", "Ownership %",
     ]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
@@ -660,21 +669,22 @@ with tab_team:
                     pick_display = team_df[[
                         "squad_position", "Роль", "web_name", "team_name", "position",
                         "Капитан", "Вице", "price", "minutes", "expected_minutes_gw",
-                        "start_probability_per_fixture", "sq_e_mins_gw", "sq_p_start_mean",
-                        "sq_xP_gw", "sq_p_ge_6", "sq_p_ge_10", "confidence", "fpl_ep_next",
+                        "start_probability_per_fixture", "sq_e_mins_gw", "minutes_diff_ours_minus_sq",
+                        "minutes_agreement", "sq_p_start_mean", "sq_xP_gw", "sq_p_ge_6", "sq_p_ge_10",
+                        "confidence", "fpl_ep_next",
                         "fixture_difficulty", "difficulty_5gw",
                     ]].copy()
                     pick_display.columns = [
                         "Позиция в заявке", "Роль", "Игрок", "Клуб", "Поз", "C", "VC",
                         "Цена", "Минуты сезон", "Наша модель: минуты GW", "Наш шанс старта / матч %",
-                        "SQ минуты GW", "SQ шанс старта / матч %", "SQ xP GW",
+                        "SQ минуты GW", "Δ минут (наша − SQ)", "Согласие моделей", "SQ шанс старта / матч %", "SQ xP GW",
                         "SQ вероятность 6+ %", "SQ вероятность 10+ %", "Надёжность минут",
                         "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
                     ]
                     pick_display["Цена"] = pick_display["Цена"].apply(fmt_price)
                     for column in [
                         "Наша модель: минуты GW", "Наш шанс старта / матч %", "SQ минуты GW",
-                        "SQ xP GW", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
+                        "Δ минут (наша − SQ)", "SQ xP GW", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
                     ]:
                         pick_display[column] = pd.to_numeric(pick_display[column], errors="coerce").round(2)
                     for column in ["SQ шанс старта / матч %", "SQ вероятность 6+ %", "SQ вероятность 10+ %"]:
@@ -733,6 +743,90 @@ with tab_team:
 
         except Exception as exc:
             st.error(f"Ошибка чтения или анализа my_picks.json: {exc}")
+
+with tab_compare:
+    st.header(f"⏱ Сравнение прогнозов минут · GW {next_gw}")
+    st.caption(
+        "Сравниваем два независимых прогноза на одинаковый набор матчей. "
+        "Расхождение показывает несогласие моделей, а не то, какая модель точнее. "
+        "Точность можно оценить только после сравнения сохранённых прогнозов с фактическими минутами."
+    )
+
+    if sideline_metadata.get("status") != "loaded":
+        st.warning("Сравнение недоступно: нет корректного Sideline Quant snapshot для целевого тура.")
+    else:
+        comparison_summary = summarize_minutes_comparison(merged)
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric(
+            "Сравнимые игроки",
+            f"{comparison_summary['players_comparable']}/{comparison_summary['players_with_target_fixtures']}",
+        )
+        mean_abs = comparison_summary["mean_abs_minutes_difference"]
+        median_abs = comparison_summary["median_abs_minutes_difference"]
+        c2.metric("Среднее |расхождение|", f"{mean_abs:.1f} мин" if mean_abs is not None else "—")
+        c3.metric("Медиана |расхождения|", f"{median_abs:.1f} мин" if median_abs is not None else "—")
+        c4.metric("Расхождение >20 мин", comparison_summary["over_20_minutes"])
+
+        if comparison_summary["coverage_pct"] is not None:
+            st.caption(
+                f"Покрытие сравнения: {comparison_summary['coverage_pct']:.1f}% игроков с матчем в GW. "
+                f"В пределах 10 минут: {comparison_summary['within_10_minutes']} из {comparison_summary['players_comparable']}; "
+                f"в пределах 20 минут: {comparison_summary['within_20_minutes']} из {comparison_summary['players_comparable']}."
+            )
+        start_gap = comparison_summary["mean_abs_start_probability_difference_pp"]
+        if start_gap is not None:
+            st.caption(f"Среднее абсолютное расхождение вероятности старта: {start_gap:.1f} процентного пункта.")
+
+        comparison_filter = st.selectbox(
+            "Какие игроки показать",
+            ["Все сравнимые", "Сильное расхождение (>20 мин)", "Близкое совпадение (≤10 мин)", "Не сравниваются"],
+            key="minutes_comparison_filter",
+        )
+        if comparison_filter == "Все сравнимые":
+            compare_view = merged.loc[merged["minutes_comparable"]].copy()
+        elif comparison_filter == "Сильное расхождение (>20 мин)":
+            compare_view = merged.loc[merged["minutes_comparable"] & (merged["minutes_abs_diff"] > 20)].copy()
+        elif comparison_filter == "Близкое совпадение (≤10 мин)":
+            compare_view = merged.loc[merged["minutes_comparable"] & (merged["minutes_abs_diff"] <= 10)].copy()
+        else:
+            compare_view = merged.loc[~merged["minutes_comparable"]].copy()
+
+        if compare_view.empty:
+            st.info("Для выбранной категории игроков нет записей.")
+        else:
+            compare_view = compare_view.sort_values("minutes_abs_diff", ascending=False, na_position="last")
+            compare_columns = [
+                "web_name", "team_name", "position", "target_fixture_count", "sq_fixture_count",
+                "expected_minutes_gw", "sq_e_mins_gw", "minutes_diff_ours_minus_sq", "minutes_abs_diff",
+                "start_probability_per_fixture", "sq_p_start_mean",
+                "start_probability_diff_pp_ours_minus_sq", "minutes_agreement", "start_agreement",
+                "confidence", "minutes_comparison_status", "sq_xP_gw",
+            ]
+            compare_headers = [
+                "Игрок", "Клуб", "Поз", "Матчей GW", "Матчей SQ", "Наша модель, мин",
+                "Sideline, мин", "Δ минут (наша − SQ)", "|Δ| минут", "Наш старт %", "SQ старт %",
+                "Δ старта, п.п.", "Согласие минут", "Согласие старта", "Надёжность нашей модели",
+                "Статус сравнения", "SQ xP GW",
+            ]
+            compare_display = compare_view[compare_columns].copy()
+            compare_display.columns = compare_headers
+            compare_display["Наш старт %"] = pd.to_numeric(compare_display["Наш старт %"], errors="coerce").round(1)
+            compare_display["SQ старт %"] = (pd.to_numeric(compare_display["SQ старт %"], errors="coerce") * 100).round(1)
+            for column in ["Наша модель, мин", "Sideline, мин", "Δ минут (наша − SQ)", "|Δ| минут", "Δ старта, п.п.", "SQ xP GW"]:
+                compare_display[column] = pd.to_numeric(compare_display[column], errors="coerce").round(1)
+            if comparison_filter == "Все сравнимые":
+                st.subheader("Наибольшие расхождения")
+                st.dataframe(compare_display.head(20), use_container_width=True, hide_index=True)
+                with st.expander("Весь список сравнимых игроков"):
+                    st.dataframe(compare_display, use_container_width=True, hide_index=True)
+            else:
+                st.dataframe(compare_display, use_container_width=True, hide_index=True)
+
+        st.info(
+            "Пороговые категории — описательные: ≤10 минут означает близкие прогнозы, "
+            "10–20 минут — умеренное расхождение, >20 минут — существенное. "
+            "Это не вероятностные интервалы и не рейтинг качества моделей."
+        )
 
 st.markdown("---")
 st.caption(
