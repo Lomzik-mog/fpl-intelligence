@@ -1,4 +1,4 @@
-﻿"""Immutable pre-match archive for own minutes projections and Sideline Quant."""
+"""Immutable pre-match archive for own minutes projections and Sideline Quant."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -373,6 +373,19 @@ def build_forecast_snapshot(
 
     players_out.sort(key=lambda item: item["fpl_id"])
 
+    xp_added_count = 0
+    try:
+        from xp_model import xp_map_from_sq
+        xp_by_id = xp_map_from_sq(data_dir, resolved_gw, sq_rows_agg)
+        for item in players_out:
+            xr = xp_by_id.get(item["fpl_id"])
+            xpv = xr.get("xP") if xr else None
+            item["own_model"]["expected_points_gw"] = xpv
+            if xpv is not None:
+                xp_added_count += 1
+    except Exception as exc:
+        warnings.append(f"xP v2 unavailable: {type(exc).__name__}: {exc}")
+
     missing_sq_count = len(players_out) - sq_matched_count
     if missing_sq_count > 0:
         warnings.append(
@@ -454,6 +467,7 @@ def build_forecast_snapshot(
                 "total_players": len(players_out),
                 "players_with_own_ok": own_ok_count,
                 "players_with_sq_projection": sq_matched_count,
+                "players_with_own_xp": xp_added_count,
                 "players_in_blank_gw": blank_count,
                 "players_in_double_gw": dgw_count,
                 "target_gw_fixtures_count": len(fixtures_context),
