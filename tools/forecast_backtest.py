@@ -29,12 +29,15 @@ OWN_START_PF_KEYS = ("start_prob_per_fixture", "p_start_per_fixture")
 SQ_MIN_KEYS = ("sq_e_mins_gw", "e_mins_gw", "expected_minutes_gw")
 SQ_START_KEYS = ("sq_p_start_mean", "p_start_mean", "start_prob_mean")
 SQ_START60_KEYS = ("sq_p_start60_mean", "p_start60_mean", "start60_prob_mean")
+OWN_PTS_KEYS = ("expected_points_gw",)
+SQ_PTS_KEYS = ("xp_gw", "expected_points_gw")
 
 ROW_FIELDS = [
     "fpl_id", "web_name", "position", "gw_type", "target_fixture_count",
     "availability_status", "actual_minutes_gw", "actual_starts_gw",
     "actual_any_start_gw", "own_expected_minutes", "own_start_prob",
     "sq_expected_minutes", "sq_start_prob", "sq_start_source",
+    "own_expected_points", "sq_expected_points", "actual_points_gw",
 ]
 
 
@@ -189,6 +192,10 @@ def join_rows(snapshot: dict, actuals_map: dict) -> list[dict]:
         if sq_start is not None and not (0.0 <= sq_start <= 1.0):
             sq_start, sq_src = None, None
 
+        own_pts = _num(_first(own, OWN_PTS_KEYS))
+        sq_pts = _num(_first(sq, SQ_PTS_KEYS))
+        a_pts = _num(ar.get("actual_points_gw")) if ar else None
+
         rows.append({
             "fpl_id": pid,
             "web_name": pr.get("web_name") or pr.get("name") or "",
@@ -204,6 +211,9 @@ def join_rows(snapshot: dict, actuals_map: dict) -> list[dict]:
             "sq_expected_minutes": sq_min,
             "sq_start_prob": sq_start,
             "sq_start_source": sq_src,
+            "own_expected_points": own_pts,
+            "sq_expected_points": sq_pts,
+            "actual_points_gw": a_pts,
         })
     return rows
 
@@ -255,6 +265,11 @@ def compute_block(rows):
     inter_st = [r for r in rows if r["own_start_prob"] is not None
                 and r["sq_start_prob"] is not None
                 and r["actual_any_start_gw"] in (0, 1)]
+    own_pts = _pairs(rows, "own_expected_points", "actual_points_gw")
+    sq_pts = _pairs(rows, "sq_expected_points", "actual_points_gw")
+    inter_pts = [r for r in rows if r.get("own_expected_points") is not None
+                 and r.get("sq_expected_points") is not None
+                 and r.get("actual_points_gw") is not None]
     return {
         "counts": {
             "players": len(rows),
@@ -264,6 +279,9 @@ def compute_block(rows):
             "own_start_valid": len(own_st),
             "sq_start_valid": len(sq_st),
             "start_intersection": len(inter_st),
+            "own_points_valid": len(own_pts),
+            "sq_points_valid": len(sq_pts),
+            "points_intersection": len(inter_pts),
         },
         "minutes": {
             "own": minutes_metrics(own_min),
@@ -276,6 +294,12 @@ def compute_block(rows):
             "sideline_quant": start_metrics(sq_st),
             "own_intersection": start_metrics(_pairs(inter_st, "own_start_prob", "actual_any_start_gw", prob=True)),
             "sideline_quant_intersection": start_metrics(_pairs(inter_st, "sq_start_prob", "actual_any_start_gw", prob=True)),
+        },
+        "points": {
+            "own": minutes_metrics(own_pts),
+            "sideline_quant": minutes_metrics(sq_pts),
+            "own_intersection": minutes_metrics(_pairs(inter_pts, "own_expected_points", "actual_points_gw")),
+            "sideline_quant_intersection": minutes_metrics(_pairs(inter_pts, "sq_expected_points", "actual_points_gw")),
         },
     }
 
