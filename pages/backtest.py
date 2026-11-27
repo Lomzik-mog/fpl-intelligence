@@ -1,4 +1,4 @@
-﻿"""Бэктест · Дуэль моделей — верификация прогнозов минут и стартов FPL."""
+"""Бэктест · Дуэль моделей — верификация прогнозов минут и стартов FPL."""
 import json
 import re
 import sys
@@ -17,6 +17,12 @@ except Exception:
 
 st.set_page_config(page_title="Бэктест · FPL Intelligence", page_icon="📈", layout="wide")
 
+try:
+    from streamlit_autorefresh import st_autorefresh
+    st_autorefresh(interval=15 * 60 * 1000, limit=None, key="bt_auto")
+except Exception:
+    pass
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 BT = DATA / "backtest"
@@ -27,6 +33,63 @@ try:
     import forecast_backtest as fb
 except Exception:
     fb = None
+
+REPO = "Lomzik-mog/fpl-intelligence"
+TOKEN_FILE = ROOT / "github_token.txt"
+
+
+def _git_blob_sha(p):
+    import hashlib
+    data = p.read_bytes()
+    h = hashlib.sha1()
+    h.update(b"blob %d\0" % len(data))
+    h.update(data)
+    return h.hexdigest()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def sync_from_github():
+    """Сама скачивает свежие отчёты из приватного репо (не чаще раза в 10 мин)."""
+    import urllib.request
+    import urllib.error
+    if not TOKEN_FILE.exists():
+        return "no_token"
+    token = TOKEN_FILE.read_text(encoding="utf-8-sig").strip()
+    if not token:
+        return "no_token"
+    headers = {"Authorization": f"Bearer {token}", "User-Agent": "fpl-sync",
+               "Accept": "application/vnd.github+json"}
+    url = f"https://api.github.com/repos/{REPO}/contents/data/backtest?ref=main"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
+            listing = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return "not_yet"
+        if e.code == 401:
+            return "bad_token"
+        return f"error_{e.code}"
+    except Exception:
+        return "offline"
+    if not isinstance(listing, list):
+        return "error"
+    BT.mkdir(parents=True, exist_ok=True)
+    downloaded = 0
+    raw_headers = dict(headers)
+    raw_headers["Accept"] = "application/vnd.github.raw"
+    for f in listing:
+        if f.get("type") != "file":
+            continue
+        dest = BT / f["name"]
+        if dest.exists() and _git_blob_sha(dest) == f.get("sha"):
+            continue
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f["url"], headers=raw_headers), timeout=60) as r:
+                dest.write_bytes(r.read())
+            downloaded += 1
+        except Exception:
+            return "download_error"
+    return f"synced_{downloaded}"
 
 OWN = "#34d399"; SQ = "#60a5fa"; AMBER = "#fbbf24"; RED = "#f87171"; ORCHID = "#e879f9"
 POS_COLOR = {"GKP": AMBER, "DEF": SQ, "MID": OWN, "FWD": ORCHID}
@@ -314,7 +377,7 @@ def wins(a, b):
     return 1 if (a is not None and b is not None and a < b) else 0
 
 
-def verdict_html(mo, ms, so, ss):
+def verdict_html(mo, ms, so, ss, po=None, ps=None):
     parts = []
     a, b = mo.get("mae"), ms.get("mae")
     if a is not None and b is not None:
@@ -332,6 +395,15 @@ def verdict_html(mo, ms, so, ss):
             parts.append(f'Старты: <b style="color:{SQ}">SQ</b> калиброван лучше — Brier {fmt(d,3)} против {fmt(c,3)}')
         else:
             parts.append(f'Старты: паритет — Brier {fmt(c,3)} у обеих')
+    if po and ps:
+        e, f = po.get("mae"), ps.get("mae")
+        if e is not None and f is not None:
+            if e < f:
+                parts.append(f'Очки: <b style="color:{OWN}">OWN xP</b> точнее — MAE {fmt(e,2)} против {fmt(f,2)}')
+            elif f < e:
+                parts.append(f'Очки: <b style="color:{SQ}">SQ xP</b> точнее — MAE {fmt(f,2)} против {fmt(e,2)}')
+            else:
+                parts.append(f'Очки: паритет — MAE {fmt(e,2)} у обеих')
     bias = mo.get("bias")
     if bias is not None and abs(bias) >= 3:
         word = "завышает" if bias > 0 else "занижает"
@@ -437,7 +509,7 @@ def style_table(df):
 def style_dyn(df):
     styles = pd.DataFrame("", index=df.index, columns=df.columns)
     for idx in df.index:
-        for a, b in [("MAE own", "MAE SQ"), ("Brier own", "Brier SQ")]:
+        for a, b in [("MAE own", "MAE SQ"), ("Brier own", "Brier SQ"), ("xP MAE own", "xP MAE SQ")]:
             try:
                 fa = float(df.loc[idx, a]); fbb = float(df.loc[idx, b])
             except Exception:
@@ -484,10 +556,13 @@ def render_data(summary, df, demo=False):
     ms = dig(agg, "minutes", "sideline_quant_intersection", default={}) or {}
     so = dig(agg, "starts", "own_intersection", default={}) or {}
     ss = dig(agg, "starts", "sideline_quant_intersection", default={}) or {}
+    po = dig(agg, "points", "own_intersection", default={}) or {}
+    ps = dig(agg, "points", "sideline_quant_intersection", default={}) or {}
+    n_pts = dig(agg, "counts", "points_intersection", default=0)
     n_min = dig(agg, "counts", "minutes_intersection", default=0)
     n_st = dig(agg, "counts", "start_intersection", default=0)
-    ow = wins(mo.get("mae"), ms.get("mae")) + wins(so.get("brier"), ss.get("brier"))
-    sw = wins(ms.get("mae"), mo.get("mae")) + wins(ss.get("brier"), so.get("brier"))
+    ow = wins(mo.get("mae"), ms.get("mae")) + wins(so.get("brier"), ss.get("brier")) + wins(po.get("mae"), ps.get("mae"))
+    sw = wins(ms.get("mae"), mo.get("mae")) + wins(ss.get("brier"), so.get("brier")) + wins(ps.get("mae"), po.get("mae"))
     right = f'<div class="bt-score"><span class="s-own">{ow}</span><span class="s-sep">:</span><span class="s-sq">{sw}</span></div>'
     if demo:
         chip = '<span class="bt-chip bt-chip-demo">ДЕМО · СИНТЕТИКА</span>'
@@ -495,11 +570,11 @@ def render_data(summary, df, demo=False):
     else:
         gtxt = f"GW {gws[0]}–{gws[-1]}" if len(gws) > 1 else (f"GW {gws[0]}" if gws else "—")
         chip = f'<span class="bt-chip bt-chip-live">{gtxt} · АРХИВ</span>'
-        cap = f"счёт по MAE и Brier · пересечение {n_min}/{n_st} игроков"
+        cap = f"счёт по MAE·Brier·xP · пересечение {n_min}/{n_st}/{n_pts} игроков"
     st.markdown(hero_html(right, chip, cap), unsafe_allow_html=True)
     if demo:
         st.markdown('<div class="bt-demo bt-anim"><b>🎭 ДЕМО-ПРЕВЬЮ</b><span>Цифры синтетические — показывают, как страница будет выглядеть с реальными отчётами. В архив ничего не записывается. Выключи галочку «Демо-превью» в сайдбаре, чтобы увидеть статус пайплайна.</span></div>', unsafe_allow_html=True)
-    v = verdict_html(mo, ms, so, ss)
+    v = verdict_html(mo, ms, so, ss, po, ps)
     if v:
         st.markdown(v, unsafe_allow_html=True)
 
@@ -519,6 +594,15 @@ def render_data(summary, df, demo=False):
             metric_block("BIAS", ss.get("bias"), 3, delta_chip(ss.get("bias"), so.get("bias"), 3, "abs"))]
     st.markdown('<div class="bt-duel-wrap">' + duel_card("OWN MODEL", "start_prob_any_gw", OWN, own_s) + duel_card("SIDELINE QUANT", "start_prob_mean", SQ, sq_s) + '</div>', unsafe_allow_html=True)
 
+    sec("РАУНД 3 · EXPECTED POINTS", "🎯 Очки (xP)", f"Наш xP v2 против xP от SQ · MAE в очках FPL · пересечение: {n_pts}")
+    own_p = [metric_block("MAE", po.get("mae"), 2, delta_chip(po.get("mae"), ps.get("mae"), 2)),
+             metric_block("RMSE", po.get("rmse"), 2, delta_chip(po.get("rmse"), ps.get("rmse"), 2)),
+             metric_block("BIAS", po.get("bias"), 2, delta_chip(po.get("bias"), ps.get("bias"), 2, "abs"))]
+    sq_p = [metric_block("MAE", ps.get("mae"), 2, delta_chip(ps.get("mae"), po.get("mae"), 2)),
+            metric_block("RMSE", ps.get("rmse"), 2, delta_chip(ps.get("rmse"), po.get("rmse"), 2)),
+            metric_block("BIAS", ps.get("bias"), 2, delta_chip(ps.get("bias"), po.get("bias"), 2, "abs"))]
+    st.markdown('<div class="bt-duel-wrap">' + duel_card("OWN MODEL", "xP v2 · expected_points_gw", OWN, own_p) + duel_card("SIDELINE QUANT", "xp_gw", SQ, sq_p) + '</div>', unsafe_allow_html=True)
+
     per = summary.get("per_gw", {})
     dyn = []
     for gw_s, rep in sorted(per.items(), key=lambda kv: int(kv[0])):
@@ -526,7 +610,9 @@ def render_data(summary, df, demo=False):
                     "MAE own": dig(rep, "minutes", "own_intersection", "mae"),
                     "MAE SQ": dig(rep, "minutes", "sideline_quant_intersection", "mae"),
                     "Brier own": dig(rep, "starts", "own_intersection", "brier"),
-                    "Brier SQ": dig(rep, "starts", "sideline_quant_intersection", "brier")})
+                    "Brier SQ": dig(rep, "starts", "sideline_quant_intersection", "brier"),
+                    "xP MAE own": dig(rep, "points", "own_intersection", "mae"),
+                    "xP MAE SQ": dig(rep, "points", "sideline_quant_intersection", "mae")})
     if dyn:
         sec("ДИНАМИКА", "📉 Форма моделей по турам", "Кто стабильнее от тура к туру · зелёным/синим подсвечен лучший результат в строке")
         df_dyn = pd.DataFrame(dyn)
@@ -541,7 +627,7 @@ def render_data(summary, df, demo=False):
                 st.line_chart(df_dyn.set_index("GW")[["MAE own", "MAE SQ"]])
             with c2:
                 st.line_chart(df_dyn.set_index("GW")[["Brier own", "Brier SQ"]])
-        st.dataframe(df_dyn.style.apply(style_dyn, axis=None).format({"MAE own": "{:.1f}", "MAE SQ": "{:.1f}", "Brier own": "{:.3f}", "Brier SQ": "{:.3f}"}, na_rep="—"), use_container_width=True, hide_index=True)
+        st.dataframe(df_dyn.style.apply(style_dyn, axis=None).format({"MAE own": "{:.1f}", "MAE SQ": "{:.1f}", "Brier own": "{:.3f}", "Brier SQ": "{:.3f}", "xP MAE own": "{:.2f}", "xP MAE SQ": "{:.2f}"}, na_rep="—"), use_container_width=True, hide_index=True)
 
     if df.empty:
         st.info("Строк по игрокам пока нет.")
@@ -615,12 +701,16 @@ def render_data(summary, df, demo=False):
     with st.expander("📐 Метрики на всех валидных парах (без пересечения)"):
         m = dig(agg, "minutes", default={}) or {}
         s = dig(agg, "starts", default={}) or {}
+        pt = dig(agg, "points", default={}) or {}
         rows = []
         for label, block, key, met, nd in [
             ("MAE минут", m, "own", "mae", 1), ("MAE минут", m, "sideline_quant", "mae", 1),
             ("RMSE минут", m, "own", "rmse", 1), ("RMSE минут", m, "sideline_quant", "rmse", 1),
             ("Bias минут", m, "own", "bias", 1), ("Bias минут", m, "sideline_quant", "bias", 1),
             ("Brier стартов", s, "own", "brier", 3), ("Brier стартов", s, "sideline_quant", "brier", 3),
+            ("MAE очков", pt, "own", "mae", 2), ("MAE очков", pt, "sideline_quant", "mae", 2),
+            ("RMSE очков", pt, "own", "rmse", 2), ("RMSE очков", pt, "sideline_quant", "rmse", 2),
+            ("Bias очков", pt, "own", "bias", 2), ("Bias очков", pt, "sideline_quant", "bias", 2),
         ]:
             b = block.get(key, {}) or {}
             rows.append({"Метрика": label, "Модель": "OWN" if key == "own" else "SQ",
@@ -692,7 +782,10 @@ def demo_dataset():
                          "actual_minutes_gw": a, "actual_starts_gw": (2 if tfc >= 2 else 1) if y else 0,
                          "actual_any_start_gw": y, "own_expected_minutes": o, "own_start_prob": p_own,
                          "sq_expected_minutes": s, "sq_start_prob": p_sq,
-                         "sq_start_source": "start_prob_mean", "GW": gw})
+                         "sq_start_source": "start_prob_mean", "GW": gw,
+                         "actual_points_gw": int(round(a * 0.06 + 3 * math.sin(i * 1.7))),
+                         "own_expected_points": round(a * 0.06 + 0.3, 2),
+                         "sq_expected_points": round(a * 0.06 + 0.9, 2)})
     per = {}
     for gw in (10, 11):
         r = [x for x in rows if x["GW"] == gw]
@@ -727,6 +820,19 @@ def _real_payload(sum_mtime, csv_sig):
 
 
 # ---------- Маршрутизация состояний ----------
+sync_status = sync_from_github()
+if sync_status.startswith("synced_"):
+    n = int(sync_status.split("_")[1])
+    st.sidebar.caption(f"☁️ GitHub: {'скачано ' + str(n) + ' новых файлов' if n else 'отчёты актуальны'}")
+elif sync_status == "not_yet":
+    st.sidebar.caption("☁️ GitHub: отчётов ещё нет — ждём завершения GW12")
+elif sync_status == "bad_token":
+    st.sidebar.warning("🔑 Токен GitHub недействителен — обнови github_token.txt")
+elif sync_status == "no_token":
+    st.sidebar.caption("🔑 Автосинхронизация выключена (нет github_token.txt)")
+else:
+    st.sidebar.caption("🌐 GitHub недоступен — показываю локальные данные")
+
 real_summary, real_df = None, pd.DataFrame()
 if SUMMARY.exists():
     csvs = sorted(BT.glob("gw*_rows.csv"))
