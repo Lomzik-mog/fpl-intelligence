@@ -59,8 +59,18 @@ def run_actuals():
         print(f"  -> GW{gw} ...", end=" ", flush=True)
         out_file = DATA_DIR / "actuals" / f"gw{gw:02d}" / f"actuals_gw{gw:02d}.json"
         if out_file.exists():
-            print("уже есть — пропуск"); skip.append(gw); continue
-        argv = ["--gw", str(gw), "--data-dir", str(DATA_DIR), "--no-overwrite"]
+            try:
+                old_doc = json.loads(out_file.read_text(encoding="utf-8-sig"))
+                old_rows = old_doc.get("players") or []
+                has_points = bool(old_rows) and "actual_points_gw" in old_rows[0]
+            except Exception:
+                has_points = False
+            if has_points:
+                print("уже есть — пропуск"); skip.append(gw); continue
+            print("старая схема — пересобираю с очками ...", end=" ", flush=True)
+            argv = ["--gw", str(gw), "--data-dir", str(DATA_DIR)]
+        else:
+            argv = ["--gw", str(gw), "--data-dir", str(DATA_DIR), "--no-overwrite"]
         try:
             rc = forecast_actuals.main(argv)
             if rc in (0, None):

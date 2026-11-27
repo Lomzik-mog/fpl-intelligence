@@ -1,4 +1,4 @@
-﻿"""Extract and store actual FPL Live minutes and starts per gameweek."""
+"""Extract and store actual FPL Live minutes and starts per gameweek."""
 from __future__ import annotations
 
 import argparse
@@ -91,6 +91,56 @@ class ActualsResult:
     warnings: list[str]
 
 
+_POINTS_INT_FIELDS = {
+    "total_points": "actual_points_gw",
+    "goals_scored": "actual_goals_gw",
+    "assists": "actual_assists_gw",
+    "clean_sheets": "actual_clean_sheets_gw",
+    "bonus": "actual_bonus_gw",
+    "bps": "actual_bps_gw",
+    "saves": "actual_saves_gw",
+    "goals_conceded": "actual_goals_conceded_gw",
+    "yellow_cards": "actual_yellow_cards_gw",
+    "red_cards": "actual_red_cards_gw",
+    "penalties_saved": "actual_penalties_saved_gw",
+    "penalties_missed": "actual_penalties_missed_gw",
+    "own_goals": "actual_own_goals_gw",
+    "defensive_contribution": "actual_defcon_gw",
+    "clearances_blocks_interceptions": "actual_cbit_gw",
+    "tackles": "actual_tackles_gw",
+    "recoveries": "actual_recoveries_gw",
+}
+_POINTS_FLOAT_FIELDS = {
+    "expected_goals": "actual_xg_gw",
+    "expected_assists": "actual_xa_gw",
+    "expected_goals_conceded": "actual_xgc_gw",
+}
+
+
+def _stat_num(v):
+    if v is None or isinstance(v, bool):
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    if f != f or f in (float("inf"), float("-inf")):
+        return None
+    return f
+
+
+def _points_fields(stats):
+    """Аддитивные поля очков. Пропуски остаются None, не нулями."""
+    out = {}
+    for src, dst in _POINTS_INT_FIELDS.items():
+        f = _stat_num(stats.get(src))
+        out[dst] = int(f) if f is not None else None
+    for src, dst in _POINTS_FLOAT_FIELDS.items():
+        f = _stat_num(stats.get(src))
+        out[dst] = round(f, 3) if f is not None else None
+    return out
+
+
 def build_gw_actuals(
     data_dir: Path,
     gameweek: int,
@@ -175,6 +225,7 @@ def build_gw_actuals(
                 "actual_minutes_gw": minutes,
                 "actual_starts_gw": actual_starts,
                 "actual_any_start_gw": any_started,
+                **_points_fields(stats),
                 "fixture_count_played": len(breakdown),
                 "fixtures_breakdown": breakdown,
             }
