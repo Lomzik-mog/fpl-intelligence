@@ -43,9 +43,6 @@ jobs:
       - name: Validate local data snapshot
         run: python tools/validate_data.py
 
-      - name: Archive pre-match forecast snapshot
-        run: python tools/forecast_archive.py --trigger github_actions_collect
-
       - name: Extract actuals for finished gameweeks
         continue-on-error: true
         run: python tools/run_backtest_pipeline.py actuals
@@ -53,6 +50,10 @@ jobs:
       - name: Run forecast backtest
         continue-on-error: true
         run: python tools/run_backtest_pipeline.py backtest
+
+      - name: Archive pre-match forecast snapshot
+        continue-on-error: true
+        run: python tools/forecast_archive.py --trigger github_actions_collect
 
       - name: Commit snapshots
         run: |
