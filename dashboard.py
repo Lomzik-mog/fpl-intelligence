@@ -26,6 +26,10 @@ DATA_DIR = ROOT / "data"
 BOOTSTRAP = DATA_DIR / "latest" / "bootstrap.json"
 MARKSTATS = DATA_DIR / "markstats" / "pl_perf_latest.csv"
 PLAYER_MAP = DATA_DIR / "player_map.csv"
+if not PLAYER_MAP.exists():
+    _root_map = Path(__file__).resolve().parent / "player_map.csv"
+    if _root_map.exists():
+        PLAYER_MAP = _root_map  # раскладка репо: карта в корне, как в xp_model
 FIXTURES = DATA_DIR / "latest" / "fixtures.json"
 TEAM_PERF = DATA_DIR / "markstats" / "team_perf_latest.csv"
 PICKS_FILE = DATA_DIR / "latest" / "my_picks.json"
