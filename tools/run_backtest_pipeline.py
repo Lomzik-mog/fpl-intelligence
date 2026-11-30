@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import sys
 from pathlib import Path
@@ -31,6 +32,23 @@ def _finished_with_history():
         return [], [], "bootstrap.json не найден"
     boot = json.loads(BOOTSTRAP.read_text(encoding="utf-8"))
     finished = {e["id"] for e in boot.get("events", []) if e.get("finished")}
+    # Готовность по матчам: все fixtures сыграны -> тур готов без флага finished
+    fx_path = DATA_DIR / "latest" / "fixtures.json"
+    if fx_path.exists():
+        fx = json.loads(fx_path.read_text(encoding="utf-8-sig"))
+        by_ev = {}
+        for f in fx:
+            ev = f.get("event")
+            if ev:
+                by_ev.setdefault(ev, []).append(bool(f.get("finished")))
+        cur_ids = [e["id"] for e in boot.get("events", []) if e.get("is_current")]
+        cur = cur_ids[0] if cur_ids else max(finished, default=0)
+        now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for e in boot.get("events", []):
+            gid = e["id"]
+            states = by_ev.get(gid, [])
+            if gid <= cur and states and all(states) and e.get("deadline_time", "9999") <= now_iso:
+                finished.add(gid)
     available = set()
     if HISTORY_DIR.exists():
         for p in HISTORY_DIR.glob("live_gw*.json"):
@@ -54,6 +72,7 @@ def run_actuals():
         print("Нет туров, для которых есть live_gw*.json. Пропуск.")
         return 0
     print(f"Будут обработаны GW: {gws}")
+    refresh = set(gws[-2:])  # два последних тура переизвлекаем: провизорные -> финальные
     ok, skip, fail = [], [], []
     for gw in gws:
         print(f"  -> GW{gw} ...", end=" ", flush=True)
@@ -65,7 +84,7 @@ def run_actuals():
                 has_points = bool(old_rows) and "actual_points_gw" in old_rows[0]
             except Exception:
                 has_points = False
-            if has_points:
+            if has_points and gw not in refresh:
                 print("уже есть — пропуск"); skip.append(gw); continue
             print("старая схема — пересобираю с очками ...", end=" ", flush=True)
             argv = ["--gw", str(gw), "--data-dir", str(DATA_DIR)]
