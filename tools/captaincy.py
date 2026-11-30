@@ -1,4 +1,4 @@
-"""Captaincy + Differential Finder.
+﻿"""Captaincy + Differential Finder.
 Входы: xP v2 (data/xp/gwXX.csv), bootstrap (ownership, price).
 Капитан: топ-10 по xP с floor/ceiling/risk.
 Дифференциал: xP × (1 − ownership) × P(start), где ownership < 20%.
@@ -9,20 +9,38 @@ from pathlib import Path
 import pandas as pd
 
 
+def _detect_target_gw(data_dir: Path) -> int:
+    """Определяет целевой GW из bootstrap (is_next или is_current + 1)."""
+    boot_path = data_dir / "latest" / "bootstrap.json"
+    if not boot_path.exists():
+        raise FileNotFoundError(f"bootstrap.json не найден: {boot_path}")
+    boot = json.loads(boot_path.read_text(encoding="utf-8-sig"))
+    events = boot.get("events", [])
+    for e in events:
+        if e.get("is_next"):
+            return e["id"]
+    current = next((e["id"] for e in events if e.get("is_current")), None)
+    if current is not None:
+        return current + 1
+    raise ValueError("Не удалось определить целевой GW из bootstrap")
+
+
 def load_xp_and_bootstrap(data_dir: Path, target_gw: int | None = None):
     """Загружает xP CSV и bootstrap, возвращает объединённый DataFrame."""
     xp_dir = data_dir / "xp"
     if not xp_dir.exists():
         return None, None, "нет папки data/xp"
-    csvs = sorted(xp_dir.glob("gw*.csv"))
-    if not csvs:
-        return None, None, "нет файлов xP"
+    
     if target_gw is None:
-        xp_path = csvs[-1]
-    else:
-        xp_path = xp_dir / f"gw{target_gw:02d}.csv"
-        if not xp_path.exists():
-            return None, None, f"нет xP для GW{target_gw}"
+        try:
+            target_gw = _detect_target_gw(data_dir)
+        except (FileNotFoundError, ValueError) as e:
+            return None, None, f"не удалось определить GW: {e}"
+    
+    xp_path = xp_dir / f"gw{target_gw:02d}.csv"
+    if not xp_path.exists():
+        return None, None, f"нет xP для GW{target_gw}. Запустите расчёт xP v2"
+    
     xp = pd.read_csv(xp_path, encoding="utf-8-sig")
     boot = json.loads((data_dir / "latest" / "bootstrap.json").read_text(encoding="utf-8-sig"))
     elements = {e["id"]: e for e in boot["elements"]}
@@ -42,7 +60,6 @@ def captaincy(xp: pd.DataFrame, min_p_start: float = 0.7, top_n: int = 10):
     d = d[d["p_start"] >= min_p_start]
     if d.empty:
         return pd.DataFrame()
-    # Риск: доля CS в xP + неопределённость минут
     d["cs_share"] = (d["xp_cs"].fillna(0) / d["xP"].clip(lower=0.01)).clip(upper=1)
     d["risk"] = (0.3 * d["cs_share"] + 0.2 * (1 - d["p60"].fillna(0)) + 0.1 * (1 - d["p_start"].fillna(0))).clip(upper=1)
     d["floor"] = (d["xP"] * (1 - d["risk"])).round(2)

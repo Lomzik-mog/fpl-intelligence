@@ -1,4 +1,4 @@
-﻿"""Капитан и дифференциалы · FPL Intelligence."""
+"""Капитан и дифференциалы · FPL Intelligence."""
 import sys
 from pathlib import Path
 
@@ -17,8 +17,6 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 sys.path.insert(0, str(ROOT / "tools"))
 import captaincy as cap
-import xp_model as xm
-import minutes_source as msrc
 
 OWN = "#34d399"; SQ = "#60a5fa"; AMBER = "#fbbf24"; RED = "#f87171"; VIOLET = "#a78bfa"
 POS_COLOR = {"GKP": AMBER, "DEF": SQ, "MID": OWN, "FWD": "#e879f9"}
@@ -68,16 +66,38 @@ st.markdown("<style>" + CSS + "</style>", unsafe_allow_html=True)
 
 
 @st.cache_data(ttl=600, show_spinner="Считаю капитанов и дифференциалы…")
-def load():
-    xp, gw, err = cap.load_xp_and_bootstrap(DATA)
+def load(target_gw=None):
+    xp, gw, err = cap.load_xp_and_bootstrap(DATA, target_gw)
     if err:
         return None, None, err
     return xp, gw, None
 
 
-xp, gw, err = load()
+# ---------- Селектор GW в sidebar ----------
+try:
+    default_gw = cap._detect_target_gw(DATA)
+except Exception:
+    default_gw = None
+
+available_csvs = sorted((DATA / "xp").glob("gw*.csv")) if (DATA / "xp").exists() else []
+gw_options = [int(p.stem[2:]) for p in available_csvs]
+if default_gw and default_gw not in gw_options:
+    gw_options.append(default_gw)
+    gw_options.sort()
+
+selected_gw = st.sidebar.selectbox(
+    "Gameweek",
+    options=gw_options if gw_options else [None],
+    index=gw_options.index(default_gw) if default_gw in gw_options else 0,
+    format_func=lambda x: f"GW{x}" if x else "—",
+    help="Выбери тур для анализа"
+)
+
+xp, gw, err = load(selected_gw)
 if err:
     st.warning(f"Данные не загружены: {err}")
+    if not available_csvs:
+        st.info("Нет файлов xP. Запусти расчёт xP v2 для текущего тура.")
     st.stop()
 
 have = int(xp["xP"].notna().sum())
