@@ -1,4 +1,4 @@
-﻿"""Центр управления FPL Intelligence: капитан, экзамен модели, конвейер, риски."""
+"""Центр управления FPL Intelligence: капитан, экзамен модели, конвейер, риски."""
 from __future__ import annotations
 import html, json, math, re
 from datetime import datetime, timedelta, timezone
@@ -548,8 +548,8 @@ def main():
             f'<div style="margin-top:8px"><span class="chip ok">● MarkStats per-90: {n_ms}</span>'
             f'<span class="chip" style="color:{VIOLET};border-color:#5b3a6b">● FPL fallback (A6): {n_fb}</span>'
             f'<span class="chip info">сжатие к априору: минуты/(минуты+450)</span></div>'
-            f'<div class="t-legend" style="margin-top:6px">fallback валидирован на GW12: '
-            f'MAE 0.498 против 0.542 у SQ на 431 общем игроке</div></div>',
+            f'<div class="t-legend" style="margin-top:6px">экзамен очков: MarkStats-часть {n_ms} игроков · '
+            f'A6-fallback ({n_fb}) ещё не экзаменован — первый замер после тура, снятого с A6</div></div>',
             unsafe_allow_html=True)
 
     sec("📊 Рейтинг xP <i>· фильтры пульта слева</i>")
