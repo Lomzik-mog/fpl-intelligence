@@ -7,6 +7,8 @@ CS = Пуассон из командных xG/xGA (11v11), сейвы/карт�
  A3: home/away-факторы 1.10/0.95 (константы, валидируются бэктестом).
  A4: сейвы и карточки — сезонные per-90 из bootstrap.
  A5: порядок пенальтистов не учитывается (нет данных).
+ A6: без MarkStats — per-90 xG/xA из bootstrap FPL, сжатие к позиционному
+     априору с весом минуты/(минуты+450); источник помечается rate_source.
 """
 from __future__ import annotations
 import argparse, json, math, sys
@@ -21,6 +23,9 @@ CS_PTS = {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0}
 ASSIST_PTS = 3
 HOME_ADV, AWAY_ADV = 1.10, 0.95
 POS_BY_TYPE = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
+FALLBACK_PRIOR_MIN = 450.0
+POS_PRIOR_XG90 = {"GKP": 0.00, "DEF": 0.06, "MID": 0.14, "FWD": 0.35}
+POS_PRIOR_XA90 = {"GKP": 0.01, "DEF": 0.08, "MID": 0.14, "FWD": 0.12}
 TEAM_ALIAS = {"C. Palace": "Crystal Palace", "Coventry": "Coventry City",
               "Hull": "Hull City", "Ipswich": "Ipswich Town",
               "Nottm Forest": "Nott'm Forest"}
@@ -111,6 +116,19 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
         p_start = mrow["start_prob"] if mrow else None
         p60 = mrow["start60_prob"] if mrow else None
         rate = rate_by_fpl.get(pid)
+        rate_source = "markstats" if rate is not None else None
+        if rate is None:
+            # A6: fallback из bootstrap FPL со сжатием к позиционному априору
+            m_season = el.get("minutes") or 0
+            fxg = _rate(el.get("expected_goals"))
+            fxa = _rate(el.get("expected_assists"))
+            if fxg is not None and fxa is not None:
+                w = m_season / (m_season + FALLBACK_PRIOR_MIN)
+                xg_raw = fxg / (m_season / 90.0) if m_season else 0.0
+                xa_raw = fxa / (m_season / 90.0) if m_season else 0.0
+                rate = (w * xg_raw + (1 - w) * POS_PRIOR_XG90.get(pos, 0.10),
+                        w * xa_raw + (1 - w) * POS_PRIOR_XA90.get(pos, 0.10))
+                rate_source = "fpl_fallback"
         xg90, xa90 = (rate or (None, None))
         saves90 = per90(el.get("saves"), el.get("minutes"))
         yc90 = per90(el.get("yellow_cards"), el.get("minutes"))
@@ -120,7 +138,7 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
         rec = {"fpl_id": pid, "web_name": el["web_name"], "team": tname, "pos": pos,
                "opponents": ", ".join(o for _, o in games) or "BLANK",
                "minutes_sq": minutes, "p_start": p_start, "p60": p60,
-               "xg90": xg90, "xa90": xa90,
+               "xg90": xg90, "xa90": xa90, "rate_source": rate_source,
                "xp_goals": None, "xp_assists": None, "xp_cs": None,
                "xp_saves": None, "xp_conceded": None, "xp_cards": None,
                "xp_app": appearance_points(p_start, p60), "xP": None}
