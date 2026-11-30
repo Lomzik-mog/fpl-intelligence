@@ -45,6 +45,9 @@ jobs:
       - name: Build expected-minutes projection
         run: python tools/build_minutes_projection.py
 
+      - name: Compute xP v2 ratings
+        run: python tools/xp_model.py --data-dir data --top 5
+
       - name: Validate local data snapshot
         run: python tools/validate_data.py
 
