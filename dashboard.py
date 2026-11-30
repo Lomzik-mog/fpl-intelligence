@@ -18,8 +18,8 @@ from tools.minutes_comparison import (
 )
 
 st.set_page_config(page_title="FPL Intelligence", layout="wide")
-st.title("🏆 FPL Intelligence Dashboard — v0.8.5")
-st.caption("Minutes Comparison: собственная модель минут vs Sideline Quant. Собственная модель Expected Points пока не реализована.")
+st.title("🏆 FPL Intelligence Dashboard — v0.9.0")
+st.caption("Minutes Comparison: собственная модель минут vs Sideline Quant. xP v2 (A6) в строю: 674/675 игроков, экзамен GW12 — MAE 1.85 против 2.01 у SQ. Подробности: command center.")
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
@@ -504,10 +504,10 @@ if COLLECTION_STATUS.exists():
         st.sidebar.warning("Не удалось прочитать collection_status.json")
 
 st.info(
-    "**Статус моделей:** собственный Expected Points пока не рассчитывается. "
+    "**Статус моделей:** собственный Expected Points (xP v2, A6) рассчитывается: 674/675 игроков, источник ставок помечен (MarkStats / fallback FPL). "
     "`FPL EP Next` — оценка FPL API; `SQ xP GW` — независимый прогноз Sideline Quant; "
     "`Атака / 90` — индикатор MarkStats, не прогноз очков. "
-    "`Прогноз минут GW` — наша экспериментальная эвристика v0.1. Не усредняем независимые прогнозы до исторической проверки."
+    "`Прогноз минут GW` — наша экспериментальная эвристика v0.1. Историческая проверка началась: GW12 отработан, метрики — на страницах backtest и command center."
 )
 if sideline_metadata.get("status") == "loaded":
     st.caption(
