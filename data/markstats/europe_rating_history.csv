@@ -5009,11 +5009,11 @@ Date,Team,League,Rating
 2026-11-30,Aston Villa,England-Premier-League,0.71
 2026-11-30,Leverkusen,Germany-Bundesliga,0.70
 2026-11-30,Atletico,Spain-LaLiga,0.70
-2026-11-30,Roma,Italy-Serie-A,0.69
 2026-11-30,Leeds,England-Premier-League,0.68
+2026-11-30,Roma,Italy-Serie-A,0.68
 2026-11-30,Fulham,England-Premier-League,0.65
 2026-11-30,Spurs,England-Premier-League,0.62
-2026-11-30,Dortmund,Germany-Bundesliga,0.62
+2026-11-30,Dortmund,Germany-Bundesliga,0.61
 2026-11-30,Juventus,Italy-Serie-A,0.60
 2026-11-30,Napoli,Italy-Serie-A,0.57
 2026-11-30,Nottm Forest,England-Premier-League,0.57
@@ -5035,7 +5035,7 @@ Date,Team,League,Rating
 2026-11-30,Marseille,France-Ligue-1,0.21
 2026-11-30,Lyon,France-Ligue-1,0.20
 2026-11-30,Sociedad,Spain-LaLiga,0.19
-2026-11-30,Lille,France-Ligue-1,0.19
+2026-11-30,Lille,France-Ligue-1,0.18
 2026-11-30,Rayo,Spain-LaLiga,0.18
 2026-11-30,Coventry,England-Premier-League,0.16
 2026-11-30,Celta,Spain-LaLiga,0.14
@@ -5045,7 +5045,7 @@ Date,Team,League,Rating
 2026-11-30,Freiburg,Germany-Bundesliga,0.10
 2026-11-30,Sevilla,Spain-LaLiga,0.08
 2026-11-30,Rennes,France-Ligue-1,0.05
-2026-11-30,Frosinone,Italy-Serie-A,0.04
+2026-11-30,Frosinone,Italy-Serie-A,0.03
 2026-11-30,Valencia,Spain-LaLiga,0.02
 2026-11-30,Hoffenheim,Germany-Bundesliga,0.01
 2026-11-30,Osasuna,Spain-LaLiga,0.00
@@ -5056,8 +5056,8 @@ Date,Team,League,Rating
 2026-11-30,Koln,Germany-Bundesliga,-0.07
 2026-11-30,Espanyol,Spain-LaLiga,-0.08
 2026-11-30,Getafe,Spain-LaLiga,-0.08
-2026-11-30,Nice,France-Ligue-1,-0.08
 2026-11-30,Paderborn,Germany-Bundesliga,-0.09
+2026-11-30,Nice,France-Ligue-1,-0.09
 2026-11-30,Ipswich,England-Premier-League,-0.10
 2026-11-30,Brest,France-Ligue-1,-0.11
 2026-11-30,Genoa,Italy-Serie-A,-0.13
@@ -5077,7 +5077,7 @@ Date,Team,League,Rating
 2026-11-30,Gladbach,Germany-Bundesliga,-0.30
 2026-11-30,Union,Germany-Bundesliga,-0.31
 2026-11-30,Elversberg,Germany-Bundesliga,-0.33
-2026-11-30,Hamburg,Germany-Bundesliga,-0.34
+2026-11-30,Hamburg,Germany-Bundesliga,-0.35
 2026-11-30,Monza,Italy-Serie-A,-0.36
 2026-11-30,Lecce,Italy-Serie-A,-0.38
 2026-11-30,Parma,Italy-Serie-A,-0.42
@@ -5085,5 +5085,5 @@ Date,Team,League,Rating
 2026-11-30,Troyes,France-Ligue-1,-0.46
 2026-11-30,Malaga,Spain-LaLiga,-0.50
 2026-11-30,Le Havre,France-Ligue-1,-0.52
-2026-11-30,Schalke,Germany-Bundesliga,-0.56
+2026-11-30,Schalke,Germany-Bundesliga,-0.57
 2026-11-30,Angers,France-Ligue-1,-0.72
