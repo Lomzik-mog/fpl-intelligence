@@ -60,6 +60,25 @@ if fin:
     gwf = max(fin)
     fetch(FPL + "/event/" + str(gwf) + "/live/", "data/history/live_gw" + str(gwf) + ".json")
     print("last finished GW saved:", gwf)
+
+# Ready-by-fixtures: все матчи тура сыграны -> берём live, не дожидаясь флага finished (lock FPL 09:00 UK)
+fx_all = json.loads(open("data/latest/fixtures.json", encoding="utf-8").read())
+fx_by_event = {}
+for f in fx_all:
+    ev = f.get("event")
+    if ev:
+        fx_by_event.setdefault(ev, []).append(bool(f.get("finished")))
+now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+for e in boot["events"]:
+    gid = e["id"]
+    if gid > gw or e.get("deadline_time", "9999") > now_iso:
+        continue
+    states = fx_by_event.get(gid, [])
+    if states and all(states):
+        lp = "data/history/live_gw" + str(gid) + ".json"
+        if not os.path.exists(lp):
+            fetch(FPL + "/event/" + str(gid) + "/live/", lp, optional=True)
+            print("ready-by-fixtures live_gw" + str(gid))
     for g in fin:
         if g == gwf:
             continue
