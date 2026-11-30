@@ -60,6 +60,13 @@ if fin:
     gwf = max(fin)
     fetch(FPL + "/event/" + str(gwf) + "/live/", "data/history/live_gw" + str(gwf) + ".json")
     print("last finished GW saved:", gwf)
+    for g in fin:
+        if g == gwf:
+            continue
+        p = "data/history/live_gw" + str(g) + ".json"
+        if not os.path.exists(p):
+            fetch(FPL + "/event/" + str(g) + "/live/", p, optional=True)
+            print("backfilled live_gw" + str(g))
 
 hist = "data/history/bootstrap_daily.csv"
 write_head = not os.path.exists(hist)

@@ -5,6 +5,8 @@ on:
   schedule:
     # 05:00 UTC = 08:00 Moscow time (UTC+3).
     - cron: "0 5 * * *"
+    # 12:00 UTC = 15:00 MSK — после lock FPL (09:00 UTC)
+    - cron: "0 12 * * *"
 
 permissions:
   contents: write
