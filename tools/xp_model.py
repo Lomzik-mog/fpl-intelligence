@@ -44,6 +44,27 @@ def p_clean_sheet(lam_opp):
     return math.exp(-lam_opp) if lam_opp is not None else None
 
 
+def e_floor_poisson(lam, k):
+    """E[floor(G/k)] for G ~ Poisson(lam): FPL awards points per FULL threshold."""
+    if lam is None or lam <= 0 or k < 1:
+        return 0.0
+    p = math.exp(-lam)
+    cdf = p
+    pn = p
+    total = 0.0
+    n = 0
+    limit = int(lam + 40 * math.sqrt(lam + 1) + 60)
+    while n < limit:
+        n += 1
+        if n % k == 0:
+            total += max(0.0, 1.0 - cdf)
+        pn = pn * lam / n
+        cdf += pn
+        if cdf >= 1.0 - 1e-16 and n > lam:
+            break
+    return total
+
+
 def appearance_points(p_start, p60):
     if p_start is None:
         return None
@@ -164,10 +185,10 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
             g += per_fix / 90 * xg90 * GOAL_PTS[pos]
             a_ += per_fix / 90 * xa90 * ASSIST_PTS
             cs += (p60 or 0) / len(games) * p_clean_sheet(lam_opp) * CS_PTS[pos]
-            if pos == "GKP" and saves90:
-                sv += per_fix / 90 * saves90 / 3
+            if pos == "GKP":
+                sv += e_floor_poisson(per_fix / 90 * (saves90 or 0.0), 3)
             if pos in ("GKP", "DEF"):
-                con -= per_fix / 90 * lam_opp / 2
+                con -= e_floor_poisson(lam_opp * per_fix / 90, 2)
         cards = -(minutes / 90) * ((yc90 or 0) + 3 * (rc90 or 0))
         rec.update(xp_goals=round(g, 3), xp_assists=round(a_, 3), xp_cs=round(cs, 3),
                    xp_saves=round(sv, 3), xp_conceded=round(con, 3), xp_cards=round(cards, 3),
