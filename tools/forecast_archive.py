@@ -374,6 +374,11 @@ def build_forecast_snapshot(
     players_out.sort(key=lambda item: item["fpl_id"])
 
     xp_added_count = 0
+    xp_component_keys = (
+        "xp_goals", "xp_assists", "xp_cs", "xp_saves", "xp_conceded", "xp_cards",
+        "xp_app", "minutes_sq", "p_start", "p60", "xg90", "xa90", "rate_source",
+        "p_cs_avg", "opponents",
+    )
     try:
         from xp_model import xp_map_from_sq
         xp_by_id = xp_map_from_sq(data_dir, resolved_gw, sq_rows_agg)
@@ -381,6 +386,9 @@ def build_forecast_snapshot(
             xr = xp_by_id.get(item["fpl_id"])
             xpv = xr.get("xP") if xr else None
             item["own_model"]["expected_points_gw"] = xpv
+            item["own_model"]["xp_components"] = (
+                {k: xr.get(k) for k in xp_component_keys} if xr else None
+            )
             if xpv is not None:
                 xp_added_count += 1
     except Exception as exc:
