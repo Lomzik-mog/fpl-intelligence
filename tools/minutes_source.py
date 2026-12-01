@@ -1,4 +1,4 @@
-﻿"""Источник минут и стартов для расчётов. Политика проекта (зафиксирована):
+"""Источник минут и стартов для расчётов. Политика проекта (зафиксирована):
 PRIMARY = sideline_quant — основной источник для xP/капитана/трансферов.
 OWN (minutes-v0.1) — теневой режим: архивируется для бэктеста, в расчёты НЕ подмешивается.
 Если у игрока нет валидного SQ — минуты/старты = None с явной причиной (не выдумываем).
@@ -71,11 +71,13 @@ def _ts(s):
     except Exception:
         return datetime.min.replace(tzinfo=timezone.utc)
 
-def latest_snapshot(data_dir):
+def latest_snapshot(data_dir, target_gw=None):
     best = None
     fdir = Path(data_dir) / "forecasts"
     if not fdir.exists(): return None
     for p in fdir.glob("gw*/*.json"):
+        if target_gw is not None and p.parent.name != "gw%02d" % int(target_gw):
+            continue
         try: d = json.loads(p.read_text(encoding="utf-8-sig"))
         except Exception: continue
         m = _meta(d)

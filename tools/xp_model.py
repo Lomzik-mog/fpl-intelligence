@@ -201,7 +201,7 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
 
 def build_xp(data_dir):
     boot, elements, team_names, gw, fixtures, ms_p, ms_t, pmap = load_inputs(data_dir)
-    found = msrc.latest_snapshot(data_dir)
+    found = msrc.latest_snapshot(data_dir, gw)
     if not found:
         return None, gw, "нет предматчевого снимка"
     _, snap_path, snap = found
