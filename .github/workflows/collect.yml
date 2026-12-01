@@ -45,6 +45,9 @@ jobs:
       - name: Build expected-minutes projection
         run: python tools/build_minutes_projection.py
 
+      - name: Archive pre-match forecast snapshot
+        run: python tools/forecast_archive.py --trigger github_actions_collect
+
       - name: Compute xP v2 ratings
         run: python tools/xp_model.py --data-dir data --top 5
 
@@ -59,9 +62,9 @@ jobs:
         continue-on-error: true
         run: python tools/run_backtest_pipeline.py backtest
 
-      - name: Archive pre-match forecast snapshot
-        continue-on-error: true
-        run: python tools/forecast_archive.py --trigger github_actions_collect
+      - name: Pipeline health
+        if: always()
+        run: python tools/pipeline_health.py --data-dir data
 
       - name: Commit snapshots
         run: |

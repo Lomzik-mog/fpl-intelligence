@@ -215,9 +215,16 @@ def load_fixtures(gw):
                   key=lambda f: f.get("kickoff_time") or "")
 
 
+def health_label(pipe, fresh):
+    probs = (pipe.get("health") or {}).get("problems") or []
+    if probs:
+        return "проблема конвейера: " + "; ".join(probs[:2])
+    return "свежие данные" if fresh else "данные подостыли — проверь Actions"
+
+
 @st.cache_data(ttl=60, show_spinner=False)
 def pipeline_info():
-    info = {"crons": [], "archives": 0, "last_snap": None, "last_dt": None, "exams": []}
+    info = {"crons": [], "archives": 0, "last_snap": None, "last_dt": None, "exams": [], "health": None}
     hist = DATA / "history"
     if hist.exists():
         info["archives"] = len(list(hist.glob("live_gw*.json")))
@@ -241,6 +248,12 @@ def pipeline_info():
     s = load_summary()
     if s:
         info["exams"] = dig(s, "aggregate", "gameweeks", default=[]) or []
+    hp = DATA / "latest" / "pipeline_health.json"
+    if hp.exists():
+        try:
+            info["health"] = json.loads(hp.read_text(encoding="utf-8-sig"))
+        except Exception:
+            info["health"] = {"problems": ["pipeline_health.json не читается"]}
     return info
 
 
@@ -387,7 +400,8 @@ def main():
     else:
         count, dl_text = "—", "дедлайн неизвестен"
     pipe = pipeline_info()
-    fresh = pipe["last_dt"] and (now - pipe["last_dt"]).total_seconds() < 26 * 3600
+    fresh = (pipe["last_dt"] and (now - pipe["last_dt"]).total_seconds() < 26 * 3600
+             and not ((pipe.get("health") or {}).get("problems")))
     pulse_col = GREEN if fresh else AMBER
     last_txt = pipe["last_dt"].astimezone(MSK).strftime("%d.%m %H:%M") + " МСК" if pipe["last_dt"] else "—"
     st.markdown(
@@ -465,6 +479,8 @@ def main():
         ms = dig(agg, "minutes", "sideline_quant", "mae")
         so = dig(agg, "starts", "own", "brier")
         ss = dig(agg, "starts", "sideline_quant", "brier")
+        ro = dig(agg, "points", "own_intersection", "rmse")
+        rs = dig(agg, "points", "sideline_quant_intersection", "rmse")
 
         def tile(label, own, sq, legend="own / SQ · меньше — лучше"):
             mx = max(own or 0, sq or 0) or 1
@@ -477,14 +493,15 @@ def main():
                     f'{bar(sq, mx, BLUE)}</div>'
                     f'<div class="t-legend">{H(legend)}</div></div>')
 
-        c1, c2, c3 = st.columns(3)
-        c1.markdown(tile("Очки · MAE (общие)", po, ps), unsafe_allow_html=True)
-        c2.markdown(tile("Минуты · MAE", mo, ms), unsafe_allow_html=True)
-        c3.markdown(tile("Старты · Brier", so, ss), unsafe_allow_html=True)
+        c1, c2, c3, c4 = st.columns(4)
+        c1.markdown(tile("Очки · RMSE (общие)", ro, rs, "цель — среднее: сумма очков за сезон"), unsafe_allow_html=True)
+        c2.markdown(tile("Очки · MAE", po, ps, "медианная метрика · второстепенная"), unsafe_allow_html=True)
+        c3.markdown(tile("Минуты · MAE", mo, ms), unsafe_allow_html=True)
+        c4.markdown(tile("Старты · Brier", so, ss), unsafe_allow_html=True)
         pb_o = dig(agg, "points", "own_intersection", "bias")
         pb_s = dig(agg, "points", "sideline_quant_intersection", "bias")
         st.markdown(
-            f'<span class="chip warn">own bias {fmt(pb_o)} · систематически осторожнее</span>'
+            f'<span class="chip warn">own bias {fmt(pb_o)} · цель 0</span>'
             f'<span class="chip sq">SQ bias {fmt(pb_s)}</span>', unsafe_allow_html=True)
 
         segs = dig(agg, "segments", "by_position", default={}) or {}
@@ -645,7 +662,7 @@ def main():
     exams = ", ".join("GW" + str(g) for g in pipe["exams"]) or "пока нет"
     dot = f'<span class="pulse" style="background:{GREEN if fresh else AMBER}"></span>'
     st.markdown(
-        f'<div class="card"><div>{dot}<b>{"свежие данные" if fresh else "данные подостыли — проверь Actions"}</b>'
+        f'<div class="card"><div>{dot}<b>{health_label(pipe, fresh)}</b>'
         f'<span class="club">последний снимок {H(last_txt)}</span></div>'
         f'<div style="margin-top:8px"><span class="chip info">cron: {H(crons)}</span>'
         f'<span class="chip ok">архив туров: {pipe["archives"]}</span>'

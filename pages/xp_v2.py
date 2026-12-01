@@ -68,7 +68,7 @@ def load():
     if err:
         return None, gw, err, {}
     sq_xp = {}
-    found = msrc.latest_snapshot(DATA)
+    found = msrc.latest_snapshot(DATA, gw)
     if found:
         for r in (found[2].get("players") or []):
             sq = r.get("sideline_quant")
@@ -87,7 +87,7 @@ have = int(df["xP"].notna().sum())
 st.markdown(
     '<div class="xp-hero"><div class="xp-over">FPL INTELLIGENCE · EXPECTED POINTS v2</div>'
     '<h1 class="xp-h1">Кто наберёт очки: <em>прогноз на тур</em></h1>'
-    '<p class="xp-sub">Голы и ассисты — MarkStats per-90 × минуты Sideline Quant. Сухие матчи — Пуассон из командных xG/xGA. Сейвы и карточки — FPL. Каждый компонент виден отдельно.</p>'
+    '<p class="xp-sub">Голы и ассисты — MarkStats per-90 × минуты Sideline Quant. Сухие матчи — Пуассон из командных xG/xGA. Сейвы и карточки — FPL. Бонус и defcon — Sideline Quant. Каждый компонент виден отдельно.</p>'
     f'<div class="xp-badges"><span class="xp-badge"><i class="xp-dot" style="background:#34d399"></i>GW{gw} · предматчевый снимок</span>'
     f'<span class="xp-badge"><i class="xp-dot" style="background:#60a5fa"></i>минуты: SQ 674/674</span>'
     f'<span class="xp-badge"><i class="xp-dot" style="background:#fbbf24"></i>xP: {have}/674 (лимит MarkStats)</span></div></div>',
