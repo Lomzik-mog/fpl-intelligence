@@ -556,27 +556,28 @@ with tab_main:
     display_columns = [
         "web_name", "team_name", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw", "opponents_5gw",
-        "minutes", "minutes_abs_diff",
+        "minutes", "expected_goals", "expected_assists", "minutes_abs_diff",
         "sq_p_ge_6", "sq_p_ge_10",
         "NPxG_per90", "OPxA_per90", "SPxA_per90",
     ]
     headers = [
         "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
         "Сложн. 1 GW", "Сложн. 5 GW", "Календарь 5 GW",
-        "Минуты сезон", "|Δ| минут",
+        "Минуты сезон", "xG сезон", "xA сезон", "|Δ| минут",
         "SQ вероятность 6+ %", "SQ вероятность 10+ %",
         "NPxG/90", "OPxA/90", "SPxA/90",
     ]
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
-    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "|Δ| минут", "NPxG/90", "OPxA/90", "SPxA/90"]:
+    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "|Δ| минут", "xG сезон", "xA сезон", "NPxG/90", "OPxA/90", "SPxA/90"]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
     for column in ["SQ вероятность 6+ %", "SQ вероятность 10+ %"]:
         df_display[column] = (pd.to_numeric(df_display[column], errors="coerce") * 100.0).round(1)
     st.header(f"📊 Игроки на GW {next_gw}")
     st.caption(f"Показано: **{len(df_display)}** игроков · MarkStats: {with_ms} из {markstats_count} сопоставлены с уникальными FPL ID")
     st.caption("Прогноз минут — ожидание на весь целевой GW; для DGW учитываются оба матча. Надёжность отражает только доступность истории, а не статистически откалиброванную точность.")
+    st.caption("xG сезон / xA сезон — тоталы за сезон из FPL API (модель Opta): xG включает пенальти, xA = open play + set pieces. NPxG/90, OPxA/90, SPxA/90 — per-90 MarkStats, другая модель.")
     st.dataframe(df_display, use_container_width=True, hide_index=True)
 
 with tab_team:
