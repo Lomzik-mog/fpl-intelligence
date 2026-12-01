@@ -188,7 +188,7 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
             p_cs_list.append(p_clean_sheet(lam_opp))
             g += per_fix / 90 * xg90 * GOAL_PTS[pos]
             a_ += per_fix / 90 * xa90 * ASSIST_PTS
-            cs += (p60 or 0) / len(games) * p_clean_sheet(lam_opp) * CS_PTS[pos]
+            cs += (p60 or 0) * p_clean_sheet(lam_opp) * CS_PTS[pos]
             if pos == "GKP":
                 sv += e_floor_poisson(per_fix / 90 * (saves90 or 0.0), 3)
             if pos in ("GKP", "DEF"):
