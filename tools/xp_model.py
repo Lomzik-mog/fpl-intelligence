@@ -162,6 +162,7 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
                "xg90": xg90, "xa90": xa90, "rate_source": rate_source,
                "xp_goals": None, "xp_assists": None, "xp_cs": None,
                "xp_saves": None, "xp_conceded": None, "xp_cards": None,
+               "xp_bonus": None, "xp_defcon": None,
                "xp_app": appearance_points(p_start, p60), "xP": None}
 
         if minutes is None or not games or rate is None or tname not in tstats:
@@ -190,10 +191,13 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
             if pos in ("GKP", "DEF"):
                 con -= e_floor_poisson(lam_opp * per_fix / 90, 2)
         cards = -(minutes / 90) * ((yc90 or 0) + 3 * (rc90 or 0))
+        bon = float((mrow or {}).get("bonus_gw") or 0.0)
+        dfc = float((mrow or {}).get("defcon_gw") or 0.0)
         rec.update(xp_goals=round(g, 3), xp_assists=round(a_, 3), xp_cs=round(cs, 3),
                    xp_saves=round(sv, 3), xp_conceded=round(con, 3), xp_cards=round(cards, 3),
+                   xp_bonus=round(bon, 3), xp_defcon=round(dfc, 3),
                    p_cs_avg=round(sum(p_cs_list) / len(p_cs_list), 3) if p_cs_list else None)
-        rec["xP"] = round(g + a_ + cs + sv + con + cards + (rec["xp_app"] or 0), 2)
+        rec["xP"] = round(g + a_ + cs + sv + con + cards + bon + dfc + (rec["xp_app"] or 0), 2)
         rows.append(rec)
 
     return rows
@@ -234,6 +238,8 @@ def xp_map_from_sq(data_dir, target_gw, sq_rows_agg):
                 "expected_minutes_gw": r.get("sq_e_mins_gw"),
                 "start_prob_mean": r.get("sq_p_start_mean"),
                 "start60_prob_mean": r.get("sq_p_start60_mean"),
+                "bonus_gw": r.get("sq_bonus_mean_gw"),
+                "defcon_gw": r.get("sq_xp_defcon_gw"),
             },
         }
         mins_by_id[int(pid)] = msrc.resolve_minutes(pseudo)

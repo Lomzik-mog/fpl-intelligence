@@ -38,7 +38,8 @@ def resolve_minutes(player_row):
             "position": player_row.get("position") or "Unknown",
             "target_fixture_count": player_row.get("target_fixture_count"),
             "source": None, "expected_minutes_gw": None,
-            "start_prob": None, "start60_prob": None, "reason": None}
+            "start_prob": None, "start60_prob": None,
+            "bonus_gw": None, "defcon_gw": None, "reason": None}
     sq = player_row.get("sideline_quant")
     if not isinstance(sq, dict) or sq.get("available") is not True:
         base["reason"] = "sq_unavailable"; return base
@@ -47,7 +48,9 @@ def resolve_minutes(player_row):
         base["reason"] = "sq_minutes_missing"; return base
     base.update(source=PRIMARY_SOURCE, expected_minutes_gw=mins,
                 start_prob=_prob(sq.get("start_prob_mean")),
-                start60_prob=_prob(sq.get("start60_prob_mean")), reason="ok")
+                start60_prob=_prob(sq.get("start60_prob_mean")),
+                bonus_gw=_num(sq.get("bonus_gw")),
+                defcon_gw=_num(sq.get("defcon_gw")), reason="ok")
     return base
 
 def build_minutes_table(snapshot):

@@ -320,6 +320,9 @@ def build_forecast_snapshot(
                 "start_prob_min": _to_float_or_none(sq_item.get("sq_p_start_min")),
                 "start60_prob_mean": _to_float_or_none(sq_item.get("sq_p_start60_mean")),
                 "xp_gw": _to_float_or_none(sq_item.get("sq_xP_gw")),
+                "bonus_gw": _to_float_or_none(sq_item.get("sq_bonus_mean_gw")),
+                "defcon_gw": _to_float_or_none(sq_item.get("sq_xp_defcon_gw")),
+                "p_defcon_mean": _to_float_or_none(sq_item.get("sq_p_defcon_mean")),
             }
         else:
             sq_block = None
@@ -376,6 +379,7 @@ def build_forecast_snapshot(
     xp_added_count = 0
     xp_component_keys = (
         "xp_goals", "xp_assists", "xp_cs", "xp_saves", "xp_conceded", "xp_cards",
+        "xp_bonus", "xp_defcon",
         "xp_app", "minutes_sq", "p_start", "p60", "xg90", "xa90", "rate_source",
         "p_cs_avg", "opponents",
     )
