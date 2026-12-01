@@ -532,7 +532,7 @@ else:
     if pos_mid: pos_filter.append("MID")
     if pos_att: pos_filter.append("ATT")
 _c1, _c2 = st.sidebar.columns(2)
-cmin = _c1.number_input("Мин. цена (£ млн)", min_value=4.0, max_value=15.0, value=4.0, step=0.5)
+cmin = _c1.number_input("Мин. цена (£ млн)", min_value=3.5, max_value=16.0, value=3.5, step=0.5)
 cmax = _c2.number_input("Макс. цена (£ млн)", min_value=4.0, max_value=16.0, value=16.0, step=0.5)
 
 
@@ -555,17 +555,17 @@ with tab_main:
     df_work = out_sorted
     display_columns = [
         "web_name", "team_name", "position", "price", "next_opponent",
-        "fixture_difficulty", "difficulty_5gw", "opponents_5gw",
+        "fixture_difficulty", "difficulty_5gw",
         "minutes", "expected_goals", "expected_assists", "goals_scored", "assists", "minutes_abs_diff",
         "sq_p_ge_6", "sq_p_ge_10",
-        "NPxG_per90", "OPxA_per90", "SPxA_per90",
+        "NPxG_per90", "OPxA_per90", "SPxA_per90", "opponents_5gw",
     ]
     headers = [
         "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
-        "Сложн. 1 GW", "Сложн. 5 GW", "Календарь 5 GW",
+        "Сложн. 1 GW", "Сложн. 5 GW",
         "Минуты сезон", "xG сезон", "xA сезон", "Голы", "Ассисты", "|Δ| минут",
         "SQ вероятность 6+ %", "SQ вероятность 10+ %",
-        "NPxG/90", "OPxA/90", "SPxA/90",
+        "NPxG/90", "OPxA/90", "SPxA/90", "Календарь 5 GW",
     ]
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
