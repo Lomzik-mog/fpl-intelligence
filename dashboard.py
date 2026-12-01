@@ -533,7 +533,7 @@ else:
     if pos_att: pos_filter.append("ATT")
 _c1, _c2 = st.sidebar.columns(2)
 cmin = _c1.number_input("Мин. цена (£ млн)", min_value=4.0, max_value=15.0, value=4.0, step=0.5)
-cmax = _c2.number_input("Макс. цена (£ млн)", min_value=4.0, max_value=15.0, value=15.0, step=0.5)
+cmax = _c2.number_input("Макс. цена (£ млн)", min_value=4.0, max_value=16.0, value=16.0, step=0.5)
 
 
 out = merged[
