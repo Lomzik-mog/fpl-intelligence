@@ -1,4 +1,4 @@
-# FPL Intelligence — контекст сессии (обновлено 01.12.2026)
+# FPL Intelligence — контекст сессии (обновлено 01.12.2026, вечер МСК)
 Назначение: передача контекста между чатами. Новый чат читает этот файл целиком и продолжает работу.
 
 ## 1. Окружение
@@ -12,34 +12,34 @@
 
 ## 2. Робот (collect.yml)
 - Cron UTC: 05:00 / 08:30 / 09:30 / 12:00 = МСК 08:00 / 11:30 / 12:30 / 15:00. Ручной запуск: Actions -> collect -> Run workflow (main)
-- Шаги: unittest -> collect.py -> fetch_sideline_quant -> build_minutes_projection -> xp_model.py --data-dir data --top 5 -> validate_data -> actuals -> backtest -> forecast_archive -> commit (git add data)
+- Порядок шагов: unittest -> collect -> fetch_sideline_quant -> build_minutes -> archive_forecast -> xp_model -> validate -> actuals -> backtest -> pipeline_health -> commit
+- ВАЖНО: archive теперь идёт ДО xp_model, чтобы xP сразу считался по свежему снимку с компонентами.
 - ready-by-fixtures: live тура берётся, когда все матчи finished=True и дедлайн прошёл, БЕЗ ожидания флага event.finished
 - run_backtest_pipeline.py: refresh двух последних туров каждый прогон (провизорные -> финальные)
-- Правило FPL 2026/27: lock очков 09:00 UK на следующий день после последнего матча тура; флаг finished запаздывает на часы — верим матчам, не флагу
-- Прогон без изменений печатает "no changes" и не создаёт коммит — это норма
+- Правило FPL 2026/27: lock очков 09:00 UK на следующий день после последнего матча тура; верим матчам, не флагу.
+- Pipeline health: tools/pipeline_health.py запускается всегда (if: always) и пишет data/latest/pipeline_health.json. Это гарантирует коммит даже при "no changes" и делает тихую поломку видимой в дашборде.
 
 ## 3. Модель xP v2 (допущение A6)
 - MarkStats per-90 + fallback FPL со сжатием к позиционному априору; бенчмарк Sideline Quant (CC BY 4.0)
-- Покрытие 674/675 (1 пустой xP). rate_source: markstats 243, fpl_fallback 432
-- Выход: data/xp/gw{gw:02d}.csv (utf-8-sig). Колонки: fpl_id, web_name, team, pos, opponents, minutes_sq, p_start, p60, xg90, xa90, rate_source, xp_goals, xp_assists, xp_cs, xp_saves, xp_conceded, xp_cards, xp_app, xP, p_cs_avg
+- Покрытие 674/675. rate_source: markstats 243, fpl_fallback 432
+- Выход: data/xp/gw{gw:02d}.csv (utf-8-sig). Колонки включают xp_bonus и xp_defcon (из SQ).
 - Имена клубов всегда из bootstrap: {t[id]: t[name]}. НЕ хардкодить id: в 2026/27 они сдвинуты (15 = Man City, 17 = Newcastle)
 - TEAM_ALIAS для стыковки с MarkStats: C. Palace, Coventry, Hull, Ipswich, Nottm Forest -> полные имена FPL
+- Пороговые очки: сейвы и пропущенные голы считаются через E[floor(G/k)] (функция e_floor_poisson), а не линейным делением.
+- КОНСТАНТЫ: HOME_ADV=1.10, AWAY_ADV=0.95 (h/a=1.1579). Калибровка 01.12.2026 по 120 матчам дала MLE h/a=1.2802, но бутстрэп 95% ДИ [1.0240..1.5807] накрывает текущее значение. Подгонка ухудшает предсказание гостевых сухарей. Решение: константы сохранены, пересмотр после 20+ туров.
+- ПРИОРИТЕТ ИСТОЧНИКОВ: PRIMARY = sideline_quant для минут, стартов, бонуса и defcon. Теневой режим own_model сохраняется для бэктеста, но в xP не подмешивается.
 
 ## 4. Дашборд v0.9.0
-- dashboard.py (главная) + pages: command_center (капитанский стол, экзамен модели, покрытие, пайплайн, риски), captaincy (селектор GW), backtest, xp_v2
-- Бэктест экзаменует модель автоматически после каждого тура
+- dashboard.py (главная) + pages: command_center, captaincy, backtest, xp_v2
+- Экзамен модели: заглавные метрики — RMSE и bias (цель: среднее, так как в FPL максимизируется сумма очков). MAE оставлена как второстепенная "медианная метрика".
+- xp_v2.py: latest_snapshot теперь вызывается с привязкой к gw, чтобы не показывать минуты чужого тура.
+- Индикатор свежести в command_center читает pipeline_health.json и краснеет, если есть проблемы конвейера.
 
 ## 5. Владение данными
-- data/ принадлежит роботу. Локальные прогоны — только отладка
-- Перед git pull, если локально менялись файлы data/: git stash push -- <пути> либо git checkout -- data. Иначе pull падает с "local changes would be overwritten"
+- data/ принадлежит роботу. Локальные прогоны — только отладка.
+- Перед git pull, если локально менялись файлы data/: git checkout -- data/ или git stash.
 
-## 6. Статус
-- ВЫПОЛНЕНО: расчёт xP в workflow. Подтверждено коммитом fpl-bot 7a5f752 (data/xp/gw13.csv), прогон зелёный
-- ВЫПОЛНЕНО: ready-by-fixtures — actuals GW11/GW12 обновлены при event.finished=false
-- Наблюдение: forecast-снапшот ~30k строк на прогон, bootstrap_daily +675 строк на прогон. Следить за размером репо
-- Следующее: экзамен модели за GW12 на финальных очках, капитанский стол и трансферы на GW13
-
-## 7. Календарь
-- GW12: все 10 матчей finished, последний — Arsenal 2:2 Man City, 29.11 16:30 UTC
-- GW13: дедлайн 01.12.2026 18:30 UTC = 21:30 МСК
-- GW14: дедлайн 05.12.2026 11:00 UTC = 14:00 МСК
+## 6. Статус и календарь
+- ВЫПОЛНЕНО: расчёт xP в workflow, ready-by-fixtures, пороговые очки, компоненты в снимке, health-чек, привязка снимков к GW.
+- ПЕРВЫЙ ПОЛНЫЙ ЭКЗАМЕН НОВОЙ МОДЕЛИ: пт 04.12.2026, 12:30 МСК (после lock GW13). Включает все 674 игрока, вратарей и атрибуцию по компонентам.
+- GW13: дедлайн 01.12.2026 18:30 UTC = 21:30 МСК.
