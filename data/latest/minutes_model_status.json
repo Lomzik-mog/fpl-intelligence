@@ -1,7 +1,7 @@
 {
   "model_version": "minutes-v0.1",
-  "generated_at_utc": "2026-12-01T10:37:20.356161+00:00",
-  "target_gw": 13,
+  "generated_at_utc": "2026-12-02T11:48:22.706005+00:00",
+  "target_gw": 14,
   "lookback_team_fixtures": 5,
   "finished_gws_considered": [
     1,
