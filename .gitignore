@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .venv/
 docs/AUDIT_CODE.md
+_keys.py
+*.log
+__pycache__/
