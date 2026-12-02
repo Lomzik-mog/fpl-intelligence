@@ -223,10 +223,13 @@ def build_forecast_snapshot(
             f"now_utc ({_format_utc_iso(now_dt)}) >= first_kickoff_time_utc ({_format_utc_iso(first_kickoff_dt)})"
         )
 
+    sq_rows_agg = []
+    sq_meta = {}
+    sq_warnings = []
     try:
         sq_rows_agg, sq_meta = load_sideline_snapshot(sq_path, resolved_gw)
     except Exception as exc:
-        raise ArchiveError(f"Sideline Quant snapshot invalid for GW{resolved_gw}: {exc}") from exc
+        sq_warnings.append(f"Sideline Quant skipped for GW{resolved_gw}: {exc}")
 
     try:
         projection_df, model_meta = build_minutes_projection(
@@ -255,7 +258,8 @@ def build_forecast_snapshot(
     pos_map = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
     sq_by_player = {int(r["player_id"]): r for r in sq_rows_agg}
 
-    warnings: list[str] = []
+    sq_warnings = sq_warnings if 'sq_warnings' in dir() else []
+    warnings: list[str] = list(sq_warnings)
     for err in model_meta.get("live_history_errors", []) or []:
         warnings.append(f"live_history: {err}")
 
