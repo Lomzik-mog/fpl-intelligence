@@ -8,6 +8,148 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
+st.markdown("""
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+    
+    .ms-table-container {
+        overflow-x: auto;
+        overflow-y: auto;
+        max-height: 70vh;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        background: white;
+    }
+    .ms-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        font-family: 'Inter', sans-serif !important;
+    }
+    .ms-table th {
+        background: #F8FAFC;
+        padding: 12px 12px;
+        text-align: left;
+        font-weight: 600;
+        color: #475569;
+        border-bottom: 2px solid #E2E8F0;
+        border-right: 1px solid #E2E8F0;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        white-space: nowrap;
+        min-width: 80px;
+    }
+    .ms-table th:last-child {
+        border-right: none;
+    }
+    .ms-table th.sticky-col {
+        position: sticky;
+        left: 0;
+        z-index: 15;
+        background: #F8FAFC;
+        min-width: 100px;
+    }
+    .ms-table th.sticky-col-2 {
+        position: sticky;
+        left: 100px;
+        z-index: 15;
+        background: #F8FAFC;
+        min-width: 120px;
+    }
+    .ms-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #F1F5F9;
+        border-right: 1px solid #F1F5F9;
+        color: #0F172A;
+        font-family: 'Inter', sans-serif !important;
+    }
+    .ms-table td:last-child {
+        border-right: none;
+    }
+    .ms-table td.sticky-col {
+        position: sticky;
+        left: 0;
+        background: white;
+        z-index: 5;
+        font-weight: 600;
+    }
+    .ms-table td.sticky-col-2 {
+        position: sticky;
+        left: 100px;
+        background: white;
+        z-index: 5;
+    }
+    .ms-table tr {
+        position: relative;
+        transition: background-color 0.15s ease;
+    }
+    .ms-table tr:hover {
+        background-color: #F1F5F9;
+    }
+    .ms-table tr:hover td.sticky-col,
+    .ms-table tr:hover td.sticky-col-2 {
+        background-color: #F1F5F9;
+    }
+    .ms-table tr::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: #1E3A8A;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+    }
+    .ms-table tr:hover::before {
+        opacity: 1;
+    }
+    .ms-table td.mono {
+        font-family: 'JetBrains Mono', monospace !important;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+    .ms-table td.spark-cell {
+        text-align: right;
+    }
+    .ms-table th { cursor: pointer; user-select: none; }
+    .ms-table th:hover { color: #0F172A; transition: color 0.15s ease; }
+    .sort-icon { color: #94A3B8; font-size: 10px; }
+    .spark-bar {
+        height: 3px;
+        background: #10B981;
+        border-radius: 2px;
+        margin-top: 4px;
+    }
+    /* Ширина колонок */
+    .ms-table th:nth-child(1), .ms-table td:nth-child(1) { min-width: 100px; width: 100px; }
+    .ms-table th:nth-child(2), .ms-table td:nth-child(2) { min-width: 120px; width: 120px; }
+    .ms-table th:nth-child(3), .ms-table td:nth-child(3) { min-width: 50px; width: 50px; }
+    .ms-table th:nth-child(4), .ms-table td:nth-child(4) { min-width: 70px; width: 70px; }
+    .ms-table th:nth-child(5), .ms-table td:nth-child(5) { min-width: 140px; width: 140px; }
+    .ms-table th:nth-child(6), .ms-table td:nth-child(6) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(7), .ms-table td:nth-child(7) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(8), .ms-table td:nth-child(8) { min-width: 100px; width: 100px; }
+    .ms-table th:nth-child(9), .ms-table td:nth-child(9) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(10), .ms-table td:nth-child(10) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(11), .ms-table td:nth-child(11) { min-width: 60px; width: 60px; }
+    .ms-table th:nth-child(12), .ms-table td:nth-child(12) { min-width: 70px; width: 70px; }
+    .ms-table th:nth-child(13), .ms-table td:nth-child(13) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(14), .ms-table td:nth-child(14) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(15), .ms-table td:nth-child(15) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(16), .ms-table td:nth-child(16) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(17), .ms-table td:nth-child(17) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(18), .ms-table td:nth-child(18) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(19), .ms-table td:nth-child(19) { min-width: 180px; width: 180px; }
+
+
+</style>
+""", unsafe_allow_html=True)
+
 
 from tools.minutes_model import build_minutes_projection
 from tools.sideline_quant import load_snapshot as load_sideline_snapshot
@@ -19,7 +161,6 @@ from tools.minutes_comparison import (
 
 st.set_page_config(page_title="FPL Intelligence", layout="wide")
 st.title("🏆 FPL Intelligence Dashboard — v0.9.0")
-st.caption("Minutes Comparison: собственная модель минут vs Sideline Quant. xP v2 (A6) в строю: 674/675 игроков, экзамен GW12 — MAE 1.85 против 2.01 у SQ. Подробности: command center.")
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
@@ -473,7 +614,6 @@ if mapping_issues["orphan_fpl_ids"]:
         "Проверь актуальность player_map.csv."
     )
 st.sidebar.info(f"📅 Целевой тур: **GW {next_gw}**")
-st.sidebar.caption("Горизонт календаря: " + ", ".join(f"GW{x}" for x in horizon_gws))
 if COLLECTION_STATUS.exists():
     try:
         collection_status = read_json(COLLECTION_STATUS)
@@ -549,36 +689,372 @@ def fmt_price(value):
     return "—" if pd.isna(value) else f"£{value:.1f}m"
 
 
-tab_main, tab_team, tab_compare = st.tabs(["📊 Общий пул игроков", "👤 Моя команда (Entry 7443730)", "⏱ Сравнение минут"])
+tab_main, tab_team = st.tabs(["📊 Общий пул игроков", "👤 Моя команда (Entry 7443730)"])
 
 with tab_main:
     df_work = out_sorted
     display_columns = [
-        "web_name", "team_name", "position", "price", "next_opponent",
+        "web_name", "team_short", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw",
         "minutes", "expected_goals", "expected_assists", "goals_scored", "assists", "minutes_abs_diff",
         "sq_p_ge_6", "sq_p_ge_10",
-        "NPxG_per90", "OPxA_per90", "SPxA_per90", "opponents_5gw",
+        "NPxG_per90", "OPxA_per90", "SPxA_per90",
     ]
     headers = [
         "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
         "Сложн. 1 GW", "Сложн. 5 GW",
-        "Минуты сезон", "xG сезон", "xA сезон", "Голы", "Ассисты", "|Δ| минут",
-        "SQ вероятность 6+ %", "SQ вероятность 10+ %",
-        "NPxG/90", "OPxA/90", "SPxA/90", "Календарь 5 GW",
+        "Min.", "xG", "xA", "Голы", "Ассисты", "|Δ| минут",
+        "6+ points", "10+ points",
+        "NPxG/90", "OPxA/90", "SPxA/90",
     ]
+
+    # Сокращение названий клубов
+    team_mapping = {
+        "Liverpool": "LIV", "Chelsea": "CHE", "Man City": "MCI", "Arsenal": "ARS",
+        "Man Utd": "MUN", "Tottenham": "TOT", "Newcastle": "NEW", "Aston Villa": "AVL",
+        "Brighton": "BHA", "West Ham": "WHU", "Crystal Palace": "CRY", "Bournemouth": "BOU",
+        "Fulham": "FUL", "Wolves": "WOL", "Everton": "EVE", "Brentford": "BRE",
+        "Not'tm Forest": "NFO", "Luton": "LUT", "Burnley": "BUR", "Sheffield Utd": "SHU",
+        "Leeds": "LEE", "Ipswich": "IPS", "Leicester": "LEI", "Southampton": "SOU",
+        "Hull City": "HUL", "Sunderland": "SUN", "Middlesbrough": "MID", "Norwich": "NOR",
+        "Watford": "WAT", "Stoke": "STK", "Swansea": "SWA", "Cardiff": "CAR",
+        "Spurs": "TOT", "Nott'm Forest": "NFO"
+    }
+    df_work["team_short"] = df_work["team_name"].map(lambda x: team_mapping.get(x, x[:3].upper()))
+
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
-    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "|Δ| минут", "xG сезон", "xA сезон", "Голы", "Ассисты", "NPxG/90", "OPxA/90", "SPxA/90"]:
+    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "|Δ| минут", "xG", "xA", "Голы", "Ассисты", "NPxG/90", "OPxA/90", "SPxA/90"]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
-    for column in ["SQ вероятность 6+ %", "SQ вероятность 10+ %"]:
+    for column in ["6+ points", "10+ points"]:
         df_display[column] = (pd.to_numeric(df_display[column], errors="coerce") * 100.0).round(1)
-    st.header(f"📊 Игроки на GW {next_gw}")
-    st.caption(f"Показано: **{len(df_display)}** игроков · MarkStats: {with_ms} из {markstats_count} сопоставлены с уникальными FPL ID")
-    st.caption("Прогноз минут — ожидание на весь целевой GW; для DGW учитываются оба матча. Надёжность отражает только доступность истории, а не статистически откалиброванную точность.")
-    st.caption("Голы / Ассисты — фактические сезонные показатели FPL. xG сезон / xA сезон — тоталы за сезон из FPL API (модель Opta): xG включает пенальти, xA = open play + set pieces. NPxG/90, OPxA/90, SPxA/90 — per-90 MarkStats, другая модель.")
-    st.dataframe(df_display, use_container_width=True, hide_index=True)
+    st.markdown(f"<h2 style='margin-bottom: 16px;'>📊 Игроки на GW {next_gw}</h2>", unsafe_allow_html=True)
+                
+    # HTML-таблица с MarkStats-стилем
+    import json
+    df_json = df_display.to_json(orient='records', force_ascii=False)
+    
+    MS_CSS = """
+    <style>
+
+    .ms-table-container {
+        overflow-x: auto;
+        overflow-y: auto;
+        max-height: 70vh;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        background: white;
+    }
+    .ms-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        font-family: 'Inter', sans-serif !important;
+    }
+    .ms-table th {
+        background: #F8FAFC;
+        padding: 12px 12px;
+        text-align: left;
+        font-weight: 600;
+        color: #475569;
+        border-bottom: 2px solid #E2E8F0;
+        border-right: 1px solid #E2E8F0;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        white-space: nowrap;
+        min-width: 80px;
+    }
+    .ms-table th:last-child {
+        border-right: none;
+    }
+    .ms-table th.sticky-col {
+        position: sticky;
+        left: 0;
+        z-index: 15;
+        background: #F8FAFC;
+        min-width: 100px;
+    }
+    .ms-table th.sticky-col-2 {
+        position: sticky;
+        left: 100px;
+        z-index: 15;
+        background: #F8FAFC;
+        min-width: 120px;
+    }
+    .ms-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #F1F5F9;
+        border-right: 1px solid #F1F5F9;
+        color: #0F172A;
+        font-family: 'Inter', sans-serif !important;
+    }
+    .ms-table td:last-child {
+        border-right: none;
+    }
+    .ms-table td.sticky-col {
+        position: sticky;
+        left: 0;
+        background: white;
+        z-index: 5;
+        font-weight: 600;
+    }
+    .ms-table td.sticky-col-2 {
+        position: sticky;
+        left: 100px;
+        background: white;
+        z-index: 5;
+    }
+    .ms-table tr {
+        position: relative;
+        transition: background-color 0.15s ease;
+    }
+    .ms-table tr:hover {
+        background-color: #F1F5F9;
+    }
+    .ms-table tr:hover td.sticky-col,
+    .ms-table tr:hover td.sticky-col-2 {
+        background-color: #F1F5F9;
+    }
+    .ms-table tr::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: #1E3A8A;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+    }
+    .ms-table tr:hover::before {
+        opacity: 1;
+    }
+    .ms-table td.mono {
+        font-family: 'JetBrains Mono', monospace !important;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+    .ms-table td.spark-cell {
+        text-align: right;
+    }
+    .spark-bar {
+        height: 3px;
+        background: #10B981;
+        border-radius: 2px;
+        margin-top: 4px;
+    }
+    /* Ширина колонок */
+    .ms-table th:nth-child(1), .ms-table td:nth-child(1) { min-width: 100px; width: 100px; }
+    .ms-table th:nth-child(2), .ms-table td:nth-child(2) { min-width: 120px; width: 120px; }
+    .ms-table th:nth-child(3), .ms-table td:nth-child(3) { min-width: 50px; width: 50px; }
+    .ms-table th:nth-child(4), .ms-table td:nth-child(4) { min-width: 70px; width: 70px; }
+    .ms-table th:nth-child(5), .ms-table td:nth-child(5) { min-width: 140px; width: 140px; }
+    .ms-table th:nth-child(6), .ms-table td:nth-child(6) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(7), .ms-table td:nth-child(7) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(8), .ms-table td:nth-child(8) { min-width: 100px; width: 100px; }
+    .ms-table th:nth-child(9), .ms-table td:nth-child(9) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(10), .ms-table td:nth-child(10) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(11), .ms-table td:nth-child(11) { min-width: 60px; width: 60px; }
+    .ms-table th:nth-child(12), .ms-table td:nth-child(12) { min-width: 70px; width: 70px; }
+    .ms-table th:nth-child(13), .ms-table td:nth-child(13) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(14), .ms-table td:nth-child(14) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(15), .ms-table td:nth-child(15) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(16), .ms-table td:nth-child(16) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(17), .ms-table td:nth-child(17) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(18), .ms-table td:nth-child(18) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(19), .ms-table td:nth-child(19) { min-width: 180px; width: 180px; }
+
+
+    </style>
+"""
+    html_code = MS_CSS + """
+    <div class="ms-table-container">
+    <table class="ms-table">
+    <thead>
+    <tr>
+    """
+    
+    # Заголовки
+    NUMERIC_COLS = {"Цена", "Сложн. 1 GW", "Сложн. 5 GW", "Min.", "xG", "xA", "Голы", "Ассисты", "|Δ| минут", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
+    SPARK_COLS = {"Сложн. 1 GW", "Сложн. 5 GW", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
+    MAX_VALS = {"Сложн. 1 GW": 4.0, "Сложн. 5 GW": 4.0, "6+ points": 50, "10+ points": 20, "NPxG/90": 0.70, "OPxA/90": 0.40, "SPxA/90": 0.16}
+
+    for i, col in enumerate(headers):
+        sticky_class = ""
+        if i == 0:
+            sticky_class = "sticky-col"
+        elif i == 1:
+            sticky_class = "sticky-col-2"
+        sort_type = "num" if col in NUMERIC_COLS else "str"
+        html_code += f'<th class="{sticky_class}" data-sort="{sort_type}" data-col="{i}">{col} <span class="sort-icon">↕</span></th>\n'
+
+    html_code += "</tr>\n</thead>\n<tbody>\n"
+
+    # Данные
+    opponents_data = df_work["opponents_5gw"].tolist() if "opponents_5gw" in df_work.columns else []
+    data = json.loads(df_json)
+    for row_idx, row in enumerate(data):
+        html_code += "<tr>\n"
+        for i, col in enumerate(headers):
+            val = row.get(col, "")
+            sticky_class = ""
+            mono_class = ""
+            spark_class = ""
+
+            if i == 0:
+                sticky_class = "sticky-col"
+            elif i == 1:
+                sticky_class = "sticky-col-2"
+
+            if col in NUMERIC_COLS:
+                mono_class = "mono"
+
+            try:
+                raw = float(str(val).replace("£", "").replace("m", "").replace("%", "").replace("—", "").strip())
+            except (ValueError, TypeError):
+                raw = val
+
+            if col in SPARK_COLS:
+                spark_class = "spark-cell"
+                max_val = MAX_VALS.get(col, 1)
+                try:
+                    num_val = float(val) if val != "—" else 0
+                    pct = min(100, max(6, (num_val / max_val) * 100))
+                    # Цветовая логика: для сложности - инвертированная (меньше = лучше)
+                    if col in ["Сложн. 1 GW", "Сложн. 5 GW"]:
+                        if num_val <= 2.0:
+                            bar_color = "#10B981"  # зелёный (хорошо)
+                        elif num_val <= 3.0:
+                            bar_color = "#F59E0B"  # жёлтый (средне)
+                        else:
+                            bar_color = "#EF4444"  # красный (плохо)
+                    else:
+                        # Для остальных: больше = лучше
+                        if num_val >= max_val * 0.7:
+                            bar_color = "#059669"  # тёмно-зелёный (очень хорошо)
+                        elif num_val >= max_val * 0.4:
+                            bar_color = "#10B981"  # зелёный (хорошо)
+                        elif num_val >= max_val * 0.2:
+                            bar_color = "#F59E0B"  # жёлтый (средне)
+                        else:
+                            bar_color = "#EF4444"  # красный (плохо)
+                    # Для Сложн. 5 GW добавляем data-calendar
+                    calendar_attr = ""
+                    if col == "Сложн. 5 GW" and row_idx < len(opponents_data):
+                        calendar_attr = f' data-calendar="{opponents_data[row_idx]}" style="cursor: pointer;"'
+                    html_code += f'<td class="{sticky_class} {mono_class} {spark_class}" data-value="{num_val}"{calendar_attr}>{val}<div class="spark-bar" style="width: {pct}%; background: {bar_color}"></div></td>\n'
+                except (ValueError, TypeError):
+                    html_code += f'<td class="{sticky_class} {mono_class}" data-value="0">{val}</td>\n'
+            else:
+                html_code += f'<td class="{sticky_class} {mono_class}" data-value="{raw}">{val}</td>\n'
+
+        html_code += "</tr>\n"
+
+    html_code += """</tbody>
+</table>
+</div>
+<script>
+document.querySelectorAll('.ms-table th').forEach(function(th) {
+    th.addEventListener('click', function() {
+        var table = th.closest('table');
+        var tbody = table.querySelector('tbody');
+        var rows = Array.from(tbody.querySelectorAll('tr'));
+        var dir = th.getAttribute('data-dir') === 'asc' ? 'desc' : 'asc';
+        table.querySelectorAll('th').forEach(function(h) {
+            h.removeAttribute('data-dir');
+            var ic = h.querySelector('.sort-icon');
+            if (ic) ic.textContent = '↕';
+        });
+        th.setAttribute('data-dir', dir);
+        var icon = th.querySelector('.sort-icon');
+        if (icon) icon.textContent = dir === 'asc' ? '↑' : '↓';
+        var type = th.getAttribute('data-sort');
+        var idx = parseInt(th.getAttribute('data-col'));
+        rows.sort(function(a, b) {
+            var va = a.children[idx].getAttribute('data-value');
+            var vb = b.children[idx].getAttribute('data-value');
+            if (type === 'num') {
+                va = parseFloat(va) || 0;
+                vb = parseFloat(vb) || 0;
+                return dir === 'asc' ? va - vb : vb - va;
+            } else {
+                return dir === 'asc' ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+            }
+        });
+        rows.forEach(function(r) { tbody.appendChild(r); });
+    });
+});
+</script>
+
+<!-- Popup для календаря -->
+<div id="calendar-popup" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; max-width: 400px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <strong style="font-size: 14px; color: #0F172A;">Календарь 5 GW</strong>
+        <button id="calendar-close-btn" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #64748B; line-height: 1;">&times;</button>
+    </div>
+    <div id="calendar-content" style="font-size: 13px; line-height: 1.8; color: #334155;"></div>
+</div>
+<div id="calendar-backdrop" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.3); z-index: 999; pointer-events: none;"></div>
+
+<script>
+(function() {
+    var popup = document.getElementById('calendar-popup');
+    var backdrop = document.getElementById('calendar-backdrop');
+    var closeBtn = document.getElementById('calendar-close-btn');
+    
+    function closePopup() {
+        popup.style.display = 'none';
+        backdrop.style.display = 'none';
+        backdrop.style.pointerEvents = 'none';
+    }
+    
+    function openPopup(calendar) {
+        document.getElementById('calendar-content').innerHTML = calendar.replace(/;/g, '<br>');
+        popup.style.display = 'block';
+        backdrop.style.display = 'block';
+        backdrop.style.pointerEvents = 'auto';
+    }
+    
+    // Закрытие по кнопке
+    closeBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        closePopup();
+    });
+    
+    // Закрытие по клику на backdrop
+    backdrop.addEventListener('click', closePopup);
+    
+    // Закрытие по Escape
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closePopup();
+    });
+    
+    // Клик по ячейкам с календарём
+    document.addEventListener('click', function(e) {
+        var td = e.target.closest('td[data-calendar]');
+        if (td) {
+            e.stopPropagation();
+            var calendar = td.getAttribute('data-calendar');
+            openPopup(calendar);
+        }
+    });
+})();
+</script>"""
+
+    components.html(html_code, height=750)
+    
+    # Карта пояснений
+    st.markdown("""
+    <div style="margin-top: 12px; padding: 12px 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 11px; color: #475569; line-height: 1.6;">
+        <strong style="color: #0F172A;">Метрики MarkStats per-90:</strong>
+        <span style="margin-left: 8px;">NPxG/90 — Non-Penalty xG на 90 минут</span>
+        <span style="margin-left: 8px;">OPxA/90 — Open-Play xA на 90 минут</span>
+        <span style="margin-left: 8px;">SPxA/90 — Set-Piece xA на 90 минут</span>
+        <span style="margin-left: 16px; color: #94A3B8;">↕ — клик по заголовку для сортировки</span>
+    </div>
+    """, unsafe_allow_html=True)
 
 with tab_team:
     st.header(f"👤 Анализ команды на GW {next_gw}")
@@ -628,7 +1104,7 @@ with tab_team:
                     cols[2].metric("Капитан", captain_rows.iloc[0]["web_name"] if len(captain_rows) == 1 else "Не определён")
 
                     pick_display = team_df[[
-                        "squad_position", "Роль", "web_name", "team_name", "position",
+                        "squad_position", "Роль", "web_name", "team_short", "position",
                         "Капитан", "Вице", "price", "minutes", "expected_minutes_gw",
                         "start_probability_per_fixture", "sq_e_mins_gw", "minutes_diff_ours_minus_sq",
                         "minutes_agreement", "sq_p_start_mean", "sq_xP_gw", "sq_p_ge_6", "sq_p_ge_10",
@@ -637,9 +1113,9 @@ with tab_team:
                     ]].copy()
                     pick_display.columns = [
                         "Позиция в заявке", "Роль", "Игрок", "Клуб", "Поз", "C", "VC",
-                        "Цена", "Минуты сезон", "Наша модель: минуты GW", "Наш шанс старта / матч %",
+                        "Цена", "Min.", "Наша модель: минуты GW", "Наш шанс старта / матч %",
                         "SQ минуты GW", "Δ минут (наша − SQ)", "Согласие моделей", "SQ шанс старта / матч %", "SQ xP GW",
-                        "SQ вероятность 6+ %", "SQ вероятность 10+ %", "Надёжность минут",
+                        "6+ points", "10+ points", "Надёжность минут",
                         "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
                     ]
                     pick_display["Цена"] = pick_display["Цена"].apply(fmt_price)
@@ -648,7 +1124,7 @@ with tab_team:
                         "Δ минут (наша − SQ)", "SQ xP GW", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
                     ]:
                         pick_display[column] = pd.to_numeric(pick_display[column], errors="coerce").round(2)
-                    for column in ["SQ шанс старта / матч %", "SQ вероятность 6+ %", "SQ вероятность 10+ %"]:
+                    for column in ["SQ шанс старта / матч %", "6+ points", "10+ points"]:
                         pick_display[column] = (pd.to_numeric(pick_display[column], errors="coerce") * 100.0).round(1)
                     st.dataframe(pick_display, use_container_width=True, hide_index=True)
 
@@ -704,167 +1180,3 @@ with tab_team:
 
         except Exception as exc:
             st.error(f"Ошибка чтения или анализа my_picks.json: {exc}")
-
-with tab_compare:
-    st.header(f"⏱ Сравнение прогнозов минут · GW {next_gw}")
-    st.caption(
-        "Сравниваем два независимых прогноза на одинаковый набор матчей. "
-        "Расхождение показывает несогласие моделей, а не то, какая модель точнее. "
-        "Точность можно оценить только после сравнения сохранённых прогнозов с фактическими минутами."
-    )
-
-    if sideline_metadata.get("status") != "loaded":
-        st.warning("Сравнение недоступно: нет корректного Sideline Quant snapshot для целевого тура.")
-    else:
-        comparison_summary = summarize_minutes_comparison(merged)
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric(
-            "Сравнимые игроки",
-            f"{comparison_summary['players_comparable']}/{comparison_summary['players_with_target_fixtures']}",
-        )
-        mean_abs = comparison_summary["mean_abs_minutes_difference"]
-        median_abs = comparison_summary["median_abs_minutes_difference"]
-        c2.metric("Среднее |расхождение|", f"{mean_abs:.1f} мин" if mean_abs is not None else "—")
-        c3.metric("Медиана |расхождения|", f"{median_abs:.1f} мин" if median_abs is not None else "—")
-        c4.metric(f"Расхождение >{LARGE_GAP_MINUTES:g} мин", comparison_summary["over_20_minutes"])
-
-        if comparison_summary["coverage_pct"] is not None:
-            st.caption(
-                f"Покрытие сравнения: {comparison_summary['coverage_pct']:.1f}% игроков с матчем в GW. "
-                f"В пределах 10 минут: {comparison_summary['within_10_minutes']} из {comparison_summary['players_comparable']}; "
-                f"в пределах {LARGE_GAP_MINUTES:g} минут: {comparison_summary['within_20_minutes']} из {comparison_summary['players_comparable']}."
-            )
-        start_gap = comparison_summary["mean_abs_start_probability_difference_pp"]
-        if start_gap is not None:
-            st.caption(f"Среднее абсолютное расхождение вероятности старта: {start_gap:.1f} процентного пункта.")
-
-        # Направление расхождений: положительное значение означает,
-        # что наша модель прогнозирует больше минут, отрицательное — что SQ.
-        comparable_data = merged.loc[merged["minutes_comparable"]].copy()
-        comparable_data["minutes_diff_ours_minus_sq"] = pd.to_numeric(
-            comparable_data["minutes_diff_ours_minus_sq"], errors="coerce"
-        )
-        comparable_data = comparable_data.dropna(subset=["minutes_diff_ours_minus_sq"])
-        signed_differences = comparable_data["minutes_diff_ours_minus_sq"]
-        signed_mean = float(signed_differences.mean()) if not signed_differences.empty else None
-        ours_higher = int((signed_differences > LARGE_GAP_MINUTES).sum())
-        sq_higher = int((signed_differences < -LARGE_GAP_MINUTES).sum())
-
-        st.subheader("Направление расхождений")
-        d1, d2, d3 = st.columns(3)
-        d1.metric(
-            "Среднее Δ (наша − SQ)",
-            f"{signed_mean:+.1f} мин" if signed_mean is not None else "—",
-        )
-        d2.metric(
-            f"Наша модель выше SQ >{LARGE_GAP_MINUTES:g} мин",
-            ours_higher,
-        )
-        d3.metric(
-            f"SQ выше нашей модели >{LARGE_GAP_MINUTES:g} мин",
-            sq_higher,
-        )
-
-        # Разбивка расхождений по игровым позициям.
-        if not comparable_data.empty:
-            position_summary = (
-                comparable_data.groupby("position")["minutes_diff_ours_minus_sq"]
-                .agg(
-                    players="count",
-                    mean_delta="mean",
-                    mean_abs_delta=lambda values: values.abs().mean(),
-                )
-                .reindex(["GK", "DEF", "MID", "ATT"])
-            )
-            position_summary["ours_higher"] = comparable_data.groupby("position")[
-                "minutes_diff_ours_minus_sq"
-            ].apply(lambda values: int((values > LARGE_GAP_MINUTES).sum())).reindex(
-                ["GK", "DEF", "MID", "ATT"]
-            )
-            position_summary["sq_higher"] = comparable_data.groupby("position")[
-                "minutes_diff_ours_minus_sq"
-            ].apply(lambda values: int((values < -LARGE_GAP_MINUTES).sum())).reindex(
-                ["GK", "DEF", "MID", "ATT"]
-            )
-            position_summary = position_summary.dropna(subset=["players"]).reset_index()
-            position_summary.columns = [
-                "Позиция",
-                "Игроков",
-                "Среднее Δ, мин",
-                "Среднее |Δ|, мин",
-                f"Наша модель выше >{LARGE_GAP_MINUTES:g} мин",
-                f"SQ выше >{LARGE_GAP_MINUTES:g} мин",
-            ]
-            for column in ["Среднее Δ, мин", "Среднее |Δ|, мин"]:
-                position_summary[column] = position_summary[column].round(1)
-
-            st.subheader("Расхождения по позициям")
-            st.dataframe(
-                position_summary,
-                use_container_width=True,
-                hide_index=True,
-            )
-
-        comparison_filter = st.selectbox(
-            "Какие игроки показать",
-            [
-                "Все сравнимые",
-                f"Сильное расхождение (>{LARGE_GAP_MINUTES:g} мин)",
-                "Близкое совпадение (≤10 мин)",
-                "Не сравниваются",
-            ],
-            key="minutes_comparison_filter",
-        )
-        if comparison_filter == "Все сравнимые":
-            compare_view = merged.loc[merged["minutes_comparable"]].copy()
-        elif comparison_filter == f"Сильное расхождение (>{LARGE_GAP_MINUTES:g} мин)":
-            compare_view = merged.loc[merged["minutes_comparable"] & (merged["minutes_abs_diff"] > LARGE_GAP_MINUTES)].copy()
-        elif comparison_filter == "Близкое совпадение (≤10 мин)":
-            compare_view = merged.loc[merged["minutes_comparable"] & (merged["minutes_abs_diff"] <= 10)].copy()
-        else:
-            compare_view = merged.loc[~merged["minutes_comparable"]].copy()
-
-        if compare_view.empty:
-            st.info("Для выбранной категории игроков нет записей.")
-        else:
-            compare_view = compare_view.sort_values("minutes_abs_diff", ascending=False, na_position="last")
-            compare_columns = [
-                "web_name", "team_name", "position", "target_fixture_count", "sq_fixture_count",
-                "expected_minutes_gw", "sq_e_mins_gw", "minutes_diff_ours_minus_sq", "minutes_abs_diff",
-                "start_probability_per_fixture", "sq_p_start_mean",
-                "start_probability_diff_pp_ours_minus_sq", "minutes_agreement", "start_agreement",
-                "confidence", "minutes_comparison_status", "sq_xP_gw",
-            ]
-            compare_headers = [
-                "Игрок", "Клуб", "Поз", "Матчей GW", "Матчей SQ", "Наша модель, мин",
-                "Sideline, мин", "Δ минут (наша − SQ)", "|Δ| минут", "Наш старт %", "SQ старт %",
-                "Δ старта, п.п.", "Согласие минут", "Согласие старта", "Надёжность нашей модели",
-                "Статус сравнения", "SQ xP GW",
-            ]
-            compare_display = compare_view[compare_columns].copy()
-            compare_display.columns = compare_headers
-            compare_display["Наш старт %"] = pd.to_numeric(compare_display["Наш старт %"], errors="coerce").round(1)
-            compare_display["SQ старт %"] = (pd.to_numeric(compare_display["SQ старт %"], errors="coerce") * 100).round(1)
-            for column in ["Наша модель, мин", "Sideline, мин", "Δ минут (наша − SQ)", "|Δ| минут", "Δ старта, п.п.", "SQ xP GW"]:
-                compare_display[column] = pd.to_numeric(compare_display[column], errors="coerce").round(1)
-            if comparison_filter == "Все сравнимые":
-                st.subheader("Наибольшие расхождения")
-                st.dataframe(compare_display.head(20), use_container_width=True, hide_index=True)
-                with st.expander("Весь список сравнимых игроков"):
-                    st.dataframe(compare_display, use_container_width=True, hide_index=True)
-            else:
-                st.dataframe(compare_display, use_container_width=True, hide_index=True)
-
-        st.info(
-            f"Пороговые категории — описательные: ≤10 минут означает близкие прогнозы, "
-            f"свыше 10 и до {LARGE_GAP_MINUTES:g} минут — умеренное расхождение, "
-            f">{LARGE_GAP_MINUTES:g} минут — существенное. "
-            "Это не вероятностные интервалы и не рейтинг качества моделей."
-        )
-
-st.markdown("---")
-st.caption(
-    "Сложность календаря — экспериментальный относительный индекс: 40% официального FPL FDR + "
-    "60% ранга xGA соперника для атакующих и ранга xG соперника для защитников/вратарей. "
-    "Это не прогноз очков и ещё не прошедшая историческую валидацию модель."
-)
