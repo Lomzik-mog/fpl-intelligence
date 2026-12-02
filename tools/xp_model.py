@@ -263,7 +263,7 @@ def main():
     cols = ["web_name", "team", "pos", "opponents", "minutes_sq", "p60", "xg90", "xp_goals", "xp_cs", "xP"]
     show = df.sort_values("xP", ascending=False).head(args.top)[cols].copy()
     for c in ["minutes_sq", "p60", "xg90", "xp_goals", "xp_cs"]:
-        show[c] = show[c].round(2)
+        show[c] = pd.to_numeric(show[c], errors='coerce').round(2)
     print(show.to_string(index=False))
 
 
