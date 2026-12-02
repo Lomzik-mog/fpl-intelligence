@@ -267,20 +267,33 @@ class ForecastArchiveTests(unittest.TestCase):
             with self.assertRaises(ArchiveError):
                 build_forecast_snapshot(data_dir=data_dir, now_utc=after_kickoff)
 
-    def test_refuses_missing_or_corrupt_or_wrong_gw_sideline_quant(self) -> None:
+    def test_missing_sq_raises(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             missing_dir = _make_sample_dataset(Path(tmp) / "m", include_sq=False)
             now = datetime(2026, 11, 27, 17, 0, tzinfo=timezone.utc)
             with self.assertRaises(ArchiveError):
                 build_forecast_snapshot(data_dir=missing_dir, now_utc=now)
 
+    def test_corrupt_sq_soft_skips(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
             corrupt_dir = _make_sample_dataset(Path(tmp) / "c", include_sq=True, corrupt_sq=True)
-            with self.assertRaises(ArchiveError):
-                build_forecast_snapshot(data_dir=corrupt_dir, now_utc=now)
+            now = datetime(2026, 11, 27, 17, 0, tzinfo=timezone.utc)
+            result = build_forecast_snapshot(data_dir=corrupt_dir, now_utc=now)
+            self.assertIsInstance(result, dict)
+            warnings = result.get("provenance", {}).get("warnings", [])
+            self.assertTrue(any("Sideline Quant" in w for w in warnings))
+            players = result.get("players", [])
+            if players:
+                self.assertIsNone(players[0].get("sideline_quant"))
 
+    def test_wrong_gw_sq_soft_skips(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
             wrong_gw_dir = _make_sample_dataset(Path(tmp) / "w", sq_gw=11)
-            with self.assertRaises(ArchiveError):
-                build_forecast_snapshot(data_dir=wrong_gw_dir, now_utc=now)
+            now = datetime(2026, 11, 27, 17, 0, tzinfo=timezone.utc)
+            result = build_forecast_snapshot(data_dir=wrong_gw_dir, now_utc=now)
+            self.assertIsInstance(result, dict)
+            warnings = result.get("provenance", {}).get("warnings", [])
+            self.assertTrue(any("Sideline Quant" in w for w in warnings))
 
     def test_write_refuses_non_pre_match_payload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
