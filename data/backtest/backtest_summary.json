@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-02T11-48-24Z",
+  "generated_at_utc": "2026-12-03T04-41-55Z",
   "gameweeks": [
     12
   ],
@@ -8,7 +8,7 @@
     "12": {
       "schema_version": 1,
       "gameweek": 12,
-      "generated_at_utc": "2026-12-02T11-48-24Z",
+      "generated_at_utc": "2026-12-03T04-41-54Z",
       "forecast_file": "/home/runner/work/fpl-intelligence/fpl-intelligence/data/forecasts/gw12/forecast_2026-11-27T17-48-07Z.json",
       "forecast_generated_at_utc": "2026-11-27T17:48:07Z",
       "actuals_file": "/home/runner/work/fpl-intelligence/fpl-intelligence/data/actuals/gw12/actuals_gw12.json",
