@@ -1,14 +1,15 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-04T05-47-11Z",
+  "generated_at_utc": "2026-12-04T17-20-58Z",
   "gameweeks": [
-    12
+    12,
+    13
   ],
   "per_gw": {
     "12": {
       "schema_version": 1,
       "gameweek": 12,
-      "generated_at_utc": "2026-12-04T05-47-10Z",
+      "generated_at_utc": "2026-12-04T17-20-57Z",
       "forecast_file": "/home/runner/work/fpl-intelligence/fpl-intelligence/data/forecasts/gw12/forecast_2026-11-27T17-48-07Z.json",
       "forecast_generated_at_utc": "2026-11-27T17:48:07Z",
       "actuals_file": "/home/runner/work/fpl-intelligence/fpl-intelligence/data/actuals/gw12/actuals_gw12.json",
@@ -547,446 +548,989 @@
           }
         }
       }
+    },
+    "13": {
+      "schema_version": 1,
+      "gameweek": 13,
+      "generated_at_utc": "2026-12-04T17-20-58Z",
+      "forecast_file": "/home/runner/work/fpl-intelligence/fpl-intelligence/data/forecasts/gw13/forecast_2026-12-01T10-37-20Z.json",
+      "forecast_generated_at_utc": "2026-12-01T10:37:20Z",
+      "actuals_file": "/home/runner/work/fpl-intelligence/fpl-intelligence/data/actuals/gw13/actuals_gw13.json",
+      "sq_start_metric": "start_prob_mean (fallback: start60_prob_mean, см. sq_start_source)",
+      "counts": {
+        "players": 675,
+        "own_minutes_valid": 675,
+        "sq_minutes_valid": 675,
+        "minutes_intersection": 675,
+        "own_start_valid": 675,
+        "sq_start_valid": 675,
+        "start_intersection": 675,
+        "own_points_valid": 675,
+        "sq_points_valid": 675,
+        "points_intersection": 675,
+        "snapshot_players": 675,
+        "matched_actuals": 675
+      },
+      "minutes": {
+        "own": {
+          "n": 675,
+          "mae": 12.4755,
+          "rmse": 23.1292,
+          "bias": -1.9965
+        },
+        "sideline_quant": {
+          "n": 675,
+          "mae": 13.0347,
+          "rmse": 22.5736,
+          "bias": 1.366
+        },
+        "own_intersection": {
+          "n": 675,
+          "mae": 12.4755,
+          "rmse": 23.1292,
+          "bias": -1.9965
+        },
+        "sideline_quant_intersection": {
+          "n": 675,
+          "mae": 13.0347,
+          "rmse": 22.5736,
+          "bias": 1.366
+        }
+      },
+      "starts": {
+        "own": {
+          "n": 675,
+          "brier": 0.099,
+          "bias": -0.0229
+        },
+        "sideline_quant": {
+          "n": 675,
+          "brier": 0.0915,
+          "bias": -0.0022
+        },
+        "own_intersection": {
+          "n": 675,
+          "brier": 0.099,
+          "bias": -0.0229
+        },
+        "sideline_quant_intersection": {
+          "n": 675,
+          "brier": 0.0915,
+          "bias": -0.0022
+        }
+      },
+      "points": {
+        "own": {
+          "n": 675,
+          "mae": 0.9717,
+          "rmse": 1.8734,
+          "bias": -0.1515
+        },
+        "sideline_quant": {
+          "n": 675,
+          "mae": 1.0065,
+          "rmse": 1.8396,
+          "bias": -0.0083
+        },
+        "own_intersection": {
+          "n": 675,
+          "mae": 0.9717,
+          "rmse": 1.8734,
+          "bias": -0.1515
+        },
+        "sideline_quant_intersection": {
+          "n": 675,
+          "mae": 1.0065,
+          "rmse": 1.8396,
+          "bias": -0.0083
+        }
+      },
+      "segments": {
+        "by_position": {
+          "DEF": {
+            "counts": {
+              "players": 219,
+              "own_minutes_valid": 219,
+              "sq_minutes_valid": 219,
+              "minutes_intersection": 219,
+              "own_start_valid": 219,
+              "sq_start_valid": 219,
+              "start_intersection": 219,
+              "own_points_valid": 219,
+              "sq_points_valid": 219,
+              "points_intersection": 219
+            },
+            "minutes": {
+              "own": {
+                "n": 219,
+                "mae": 16.1832,
+                "rmse": 28.8692,
+                "bias": -2.9684
+              },
+              "sideline_quant": {
+                "n": 219,
+                "mae": 16.9084,
+                "rmse": 27.9044,
+                "bias": 0.2234
+              },
+              "own_intersection": {
+                "n": 219,
+                "mae": 16.1832,
+                "rmse": 28.8692,
+                "bias": -2.9684
+              },
+              "sideline_quant_intersection": {
+                "n": 219,
+                "mae": 16.9084,
+                "rmse": 27.9044,
+                "bias": 0.2234
+              }
+            },
+            "starts": {
+              "own": {
+                "n": 219,
+                "brier": 0.1322,
+                "bias": -0.0348
+              },
+              "sideline_quant": {
+                "n": 219,
+                "brier": 0.1229,
+                "bias": -0.0077
+              },
+              "own_intersection": {
+                "n": 219,
+                "brier": 0.1322,
+                "bias": -0.0348
+              },
+              "sideline_quant_intersection": {
+                "n": 219,
+                "brier": 0.1229,
+                "bias": -0.0077
+              }
+            },
+            "points": {
+              "own": {
+                "n": 219,
+                "mae": 1.1618,
+                "rmse": 1.988,
+                "bias": -0.2107
+              },
+              "sideline_quant": {
+                "n": 219,
+                "mae": 1.1785,
+                "rmse": 1.979,
+                "bias": -0.197
+              },
+              "own_intersection": {
+                "n": 219,
+                "mae": 1.1618,
+                "rmse": 1.988,
+                "bias": -0.2107
+              },
+              "sideline_quant_intersection": {
+                "n": 219,
+                "mae": 1.1785,
+                "rmse": 1.979,
+                "bias": -0.197
+              }
+            }
+          },
+          "FWD": {
+            "counts": {
+              "players": 79,
+              "own_minutes_valid": 79,
+              "sq_minutes_valid": 79,
+              "minutes_intersection": 79,
+              "own_start_valid": 79,
+              "sq_start_valid": 79,
+              "start_intersection": 79,
+              "own_points_valid": 79,
+              "sq_points_valid": 79,
+              "points_intersection": 79
+            },
+            "minutes": {
+              "own": {
+                "n": 79,
+                "mae": 11.777,
+                "rmse": 22.4343,
+                "bias": -1.337
+              },
+              "sideline_quant": {
+                "n": 79,
+                "mae": 11.6417,
+                "rmse": 21.3298,
+                "bias": 3.0064
+              },
+              "own_intersection": {
+                "n": 79,
+                "mae": 11.777,
+                "rmse": 22.4343,
+                "bias": -1.337
+              },
+              "sideline_quant_intersection": {
+                "n": 79,
+                "mae": 11.6417,
+                "rmse": 21.3298,
+                "bias": 3.0064
+              }
+            },
+            "starts": {
+              "own": {
+                "n": 79,
+                "brier": 0.098,
+                "bias": -0.0182
+              },
+              "sideline_quant": {
+                "n": 79,
+                "brier": 0.0845,
+                "bias": 0.0115
+              },
+              "own_intersection": {
+                "n": 79,
+                "brier": 0.098,
+                "bias": -0.0182
+              },
+              "sideline_quant_intersection": {
+                "n": 79,
+                "brier": 0.0845,
+                "bias": 0.0115
+              }
+            },
+            "points": {
+              "own": {
+                "n": 79,
+                "mae": 1.0739,
+                "rmse": 2.2347,
+                "bias": -0.1686
+              },
+              "sideline_quant": {
+                "n": 79,
+                "mae": 1.1507,
+                "rmse": 2.1741,
+                "bias": 0.0316
+              },
+              "own_intersection": {
+                "n": 79,
+                "mae": 1.0739,
+                "rmse": 2.2347,
+                "bias": -0.1686
+              },
+              "sideline_quant_intersection": {
+                "n": 79,
+                "mae": 1.1507,
+                "rmse": 2.1741,
+                "bias": 0.0316
+              }
+            }
+          },
+          "GKP": {
+            "counts": {
+              "players": 76,
+              "own_minutes_valid": 76,
+              "sq_minutes_valid": 76,
+              "minutes_intersection": 76,
+              "own_start_valid": 76,
+              "sq_start_valid": 76,
+              "start_intersection": 76,
+              "own_points_valid": 76,
+              "sq_points_valid": 76,
+              "points_intersection": 76
+            },
+            "minutes": {
+              "own": {
+                "n": 76,
+                "mae": 1.7212,
+                "rmse": 6.7652,
+                "bias": -0.0228
+              },
+              "sideline_quant": {
+                "n": 76,
+                "mae": 1.7564,
+                "rmse": 2.6204,
+                "bias": 0.0651
+              },
+              "own_intersection": {
+                "n": 76,
+                "mae": 1.7212,
+                "rmse": 6.7652,
+                "bias": -0.0228
+              },
+              "sideline_quant_intersection": {
+                "n": 76,
+                "mae": 1.7564,
+                "rmse": 2.6204,
+                "bias": 0.0651
+              }
+            },
+            "starts": {
+              "own": {
+                "n": 76,
+                "brier": 0.0055,
+                "bias": -0.0002
+              },
+              "sideline_quant": {
+                "n": 76,
+                "brier": 0.0007,
+                "bias": 0.0009
+              },
+              "own_intersection": {
+                "n": 76,
+                "brier": 0.0055,
+                "bias": -0.0002
+              },
+              "sideline_quant_intersection": {
+                "n": 76,
+                "brier": 0.0007,
+                "bias": 0.0009
+              }
+            },
+            "points": {
+              "own": {
+                "n": 76,
+                "mae": 0.5028,
+                "rmse": 1.2535,
+                "bias": 0.0664
+              },
+              "sideline_quant": {
+                "n": 76,
+                "mae": 0.476,
+                "rmse": 1.1914,
+                "bias": 0.0389
+              },
+              "own_intersection": {
+                "n": 76,
+                "mae": 0.5028,
+                "rmse": 1.2535,
+                "bias": 0.0664
+              },
+              "sideline_quant_intersection": {
+                "n": 76,
+                "mae": 0.476,
+                "rmse": 1.1914,
+                "bias": 0.0389
+              }
+            }
+          },
+          "MID": {
+            "counts": {
+              "players": 301,
+              "own_minutes_valid": 301,
+              "sq_minutes_valid": 301,
+              "minutes_intersection": 301,
+              "own_start_valid": 301,
+              "sq_start_valid": 301,
+              "start_intersection": 301,
+              "own_points_valid": 301,
+              "sq_points_valid": 301,
+              "points_intersection": 301
+            },
+            "minutes": {
+              "own": {
+                "n": 301,
+                "mae": 12.6764,
+                "rmse": 21.2044,
+                "bias": -1.961
+              },
+              "sideline_quant": {
+                "n": 301,
+                "mae": 13.4296,
+                "rmse": 21.3319,
+                "bias": 2.0953
+              },
+              "own_intersection": {
+                "n": 301,
+                "mae": 12.6764,
+                "rmse": 21.2044,
+                "bias": -1.961
+              },
+              "sideline_quant_intersection": {
+                "n": 301,
+                "mae": 13.4296,
+                "rmse": 21.3319,
+                "bias": 2.0953
+              }
+            },
+            "starts": {
+              "own": {
+                "n": 301,
+                "brier": 0.0986,
+                "bias": -0.0212
+              },
+              "sideline_quant": {
+                "n": 301,
+                "brier": 0.0935,
+                "bias": -0.0025
+              },
+              "own_intersection": {
+                "n": 301,
+                "brier": 0.0986,
+                "bias": -0.0212
+              },
+              "sideline_quant_intersection": {
+                "n": 301,
+                "brier": 0.0935,
+                "bias": -0.0025
+              }
+            },
+            "points": {
+              "own": {
+                "n": 301,
+                "mae": 0.925,
+                "rmse": 1.8131,
+                "bias": -0.1589
+              },
+              "sideline_quant": {
+                "n": 301,
+                "mae": 0.9775,
+                "rmse": 1.772,
+                "bias": 0.1067
+              },
+              "own_intersection": {
+                "n": 301,
+                "mae": 0.925,
+                "rmse": 1.8131,
+                "bias": -0.1589
+              },
+              "sideline_quant_intersection": {
+                "n": 301,
+                "mae": 0.9775,
+                "rmse": 1.772,
+                "bias": 0.1067
+              }
+            }
+          }
+        },
+        "by_gw_type": {
+          "Single": {
+            "counts": {
+              "players": 675,
+              "own_minutes_valid": 675,
+              "sq_minutes_valid": 675,
+              "minutes_intersection": 675,
+              "own_start_valid": 675,
+              "sq_start_valid": 675,
+              "start_intersection": 675,
+              "own_points_valid": 675,
+              "sq_points_valid": 675,
+              "points_intersection": 675
+            },
+            "minutes": {
+              "own": {
+                "n": 675,
+                "mae": 12.4755,
+                "rmse": 23.1292,
+                "bias": -1.9965
+              },
+              "sideline_quant": {
+                "n": 675,
+                "mae": 13.0347,
+                "rmse": 22.5736,
+                "bias": 1.366
+              },
+              "own_intersection": {
+                "n": 675,
+                "mae": 12.4755,
+                "rmse": 23.1292,
+                "bias": -1.9965
+              },
+              "sideline_quant_intersection": {
+                "n": 675,
+                "mae": 13.0347,
+                "rmse": 22.5736,
+                "bias": 1.366
+              }
+            },
+            "starts": {
+              "own": {
+                "n": 675,
+                "brier": 0.099,
+                "bias": -0.0229
+              },
+              "sideline_quant": {
+                "n": 675,
+                "brier": 0.0915,
+                "bias": -0.0022
+              },
+              "own_intersection": {
+                "n": 675,
+                "brier": 0.099,
+                "bias": -0.0229
+              },
+              "sideline_quant_intersection": {
+                "n": 675,
+                "brier": 0.0915,
+                "bias": -0.0022
+              }
+            },
+            "points": {
+              "own": {
+                "n": 675,
+                "mae": 0.9717,
+                "rmse": 1.8734,
+                "bias": -0.1515
+              },
+              "sideline_quant": {
+                "n": 675,
+                "mae": 1.0065,
+                "rmse": 1.8396,
+                "bias": -0.0083
+              },
+              "own_intersection": {
+                "n": 675,
+                "mae": 0.9717,
+                "rmse": 1.8734,
+                "bias": -0.1515
+              },
+              "sideline_quant_intersection": {
+                "n": 675,
+                "mae": 1.0065,
+                "rmse": 1.8396,
+                "bias": -0.0083
+              }
+            }
+          }
+        }
+      }
     }
   },
   "aggregate": {
     "counts": {
-      "players": 674,
-      "own_minutes_valid": 674,
-      "sq_minutes_valid": 674,
-      "minutes_intersection": 674,
-      "own_start_valid": 674,
-      "sq_start_valid": 674,
-      "start_intersection": 674,
-      "own_points_valid": 245,
-      "sq_points_valid": 674,
-      "points_intersection": 245
+      "players": 1349,
+      "own_minutes_valid": 1349,
+      "sq_minutes_valid": 1349,
+      "minutes_intersection": 1349,
+      "own_start_valid": 1349,
+      "sq_start_valid": 1349,
+      "start_intersection": 1349,
+      "own_points_valid": 920,
+      "sq_points_valid": 1349,
+      "points_intersection": 920
     },
     "minutes": {
       "own": {
-        "n": 674,
-        "mae": 12.1193,
-        "rmse": 21.4688,
-        "bias": -1.7791
+        "n": 1349,
+        "mae": 12.2975,
+        "rmse": 22.315,
+        "bias": -1.8879
       },
       "sideline_quant": {
-        "n": 674,
-        "mae": 11.8123,
-        "rmse": 20.5217,
-        "bias": 1.8415
+        "n": 1349,
+        "mae": 12.4239,
+        "rmse": 21.5728,
+        "bias": 1.6036
       },
       "own_intersection": {
-        "n": 674,
-        "mae": 12.1193,
-        "rmse": 21.4688,
-        "bias": -1.7791
+        "n": 1349,
+        "mae": 12.2975,
+        "rmse": 22.315,
+        "bias": -1.8879
       },
       "sideline_quant_intersection": {
-        "n": 674,
-        "mae": 11.8123,
-        "rmse": 20.5217,
-        "bias": 1.8415
+        "n": 1349,
+        "mae": 12.4239,
+        "rmse": 21.5728,
+        "bias": 1.6036
       }
     },
     "starts": {
       "own": {
-        "n": 674,
-        "brier": 0.0955,
-        "bias": -0.0209
+        "n": 1349,
+        "brier": 0.0972,
+        "bias": -0.0219
       },
       "sideline_quant": {
-        "n": 674,
-        "brier": 0.0778,
-        "bias": 0.0033
+        "n": 1349,
+        "brier": 0.0847,
+        "bias": 0.0006
       },
       "own_intersection": {
-        "n": 674,
-        "brier": 0.0955,
-        "bias": -0.0209
+        "n": 1349,
+        "brier": 0.0972,
+        "bias": -0.0219
       },
       "sideline_quant_intersection": {
-        "n": 674,
-        "brier": 0.0778,
-        "bias": 0.0033
+        "n": 1349,
+        "brier": 0.0847,
+        "bias": 0.0006
       }
     },
     "points": {
       "own": {
-        "n": 245,
-        "mae": 1.8585,
-        "rmse": 2.8994,
-        "bias": -0.5908
+        "n": 920,
+        "mae": 1.2079,
+        "rmse": 2.194,
+        "bias": -0.2685
       },
       "sideline_quant": {
-        "n": 674,
-        "mae": 1.0724,
-        "rmse": 2.0882,
-        "bias": 0.0367
+        "n": 1349,
+        "mae": 1.0394,
+        "rmse": 1.9677,
+        "bias": 0.0142
       },
       "own_intersection": {
-        "n": 245,
-        "mae": 1.8585,
-        "rmse": 2.8994,
-        "bias": -0.5908
+        "n": 920,
+        "mae": 1.2079,
+        "rmse": 2.194,
+        "bias": -0.2685
       },
       "sideline_quant_intersection": {
-        "n": 245,
-        "mae": 1.9994,
-        "rmse": 2.8132,
-        "bias": 0.0985
+        "n": 920,
+        "mae": 1.2709,
+        "rmse": 2.1425,
+        "bias": 0.0201
       }
     },
     "segments": {
       "by_position": {
         "DEF": {
           "counts": {
-            "players": 219,
-            "own_minutes_valid": 219,
-            "sq_minutes_valid": 219,
-            "minutes_intersection": 219,
-            "own_start_valid": 219,
-            "sq_start_valid": 219,
-            "start_intersection": 219,
-            "own_points_valid": 104,
-            "sq_points_valid": 219,
-            "points_intersection": 104
+            "players": 438,
+            "own_minutes_valid": 438,
+            "sq_minutes_valid": 438,
+            "minutes_intersection": 438,
+            "own_start_valid": 438,
+            "sq_start_valid": 438,
+            "start_intersection": 438,
+            "own_points_valid": 323,
+            "sq_points_valid": 438,
+            "points_intersection": 323
           },
           "minutes": {
             "own": {
-              "n": 219,
-              "mae": 14.6553,
-              "rmse": 24.4309,
-              "bias": -1.0061
+              "n": 438,
+              "mae": 15.4192,
+              "rmse": 26.7423,
+              "bias": -1.9872
             },
             "sideline_quant": {
-              "n": 219,
-              "mae": 14.8552,
-              "rmse": 24.5387,
-              "bias": 2.641
+              "n": 438,
+              "mae": 15.8818,
+              "rmse": 26.2755,
+              "bias": 1.4322
             },
             "own_intersection": {
-              "n": 219,
-              "mae": 14.6553,
-              "rmse": 24.4309,
-              "bias": -1.0061
+              "n": 438,
+              "mae": 15.4192,
+              "rmse": 26.7423,
+              "bias": -1.9872
             },
             "sideline_quant_intersection": {
-              "n": 219,
-              "mae": 14.8552,
-              "rmse": 24.5387,
-              "bias": 2.641
+              "n": 438,
+              "mae": 15.8818,
+              "rmse": 26.2755,
+              "bias": 1.4322
             }
           },
           "starts": {
             "own": {
-              "n": 219,
-              "brier": 0.0923,
-              "bias": -0.0133
+              "n": 438,
+              "brier": 0.1123,
+              "bias": -0.0241
             },
             "sideline_quant": {
-              "n": 219,
-              "brier": 0.0876,
-              "bias": 0.0172
+              "n": 438,
+              "brier": 0.1052,
+              "bias": 0.0048
             },
             "own_intersection": {
-              "n": 219,
-              "brier": 0.0923,
-              "bias": -0.0133
+              "n": 438,
+              "brier": 0.1123,
+              "bias": -0.0241
             },
             "sideline_quant_intersection": {
-              "n": 219,
-              "brier": 0.0876,
-              "bias": 0.0172
+              "n": 438,
+              "brier": 0.1052,
+              "bias": 0.0048
             }
           },
           "points": {
             "own": {
-              "n": 104,
-              "mae": 1.9409,
-              "rmse": 2.9062,
-              "bias": -0.2932
+              "n": 323,
+              "mae": 1.4127,
+              "rmse": 2.3236,
+              "bias": -0.2372
             },
             "sideline_quant": {
-              "n": 219,
-              "mae": 1.1895,
-              "rmse": 2.0754,
-              "bias": 0.2696
+              "n": 438,
+              "mae": 1.184,
+              "rmse": 2.0278,
+              "bias": 0.0363
             },
             "own_intersection": {
-              "n": 104,
-              "mae": 1.9409,
-              "rmse": 2.9062,
-              "bias": -0.2932
+              "n": 323,
+              "mae": 1.4127,
+              "rmse": 2.3236,
+              "bias": -0.2372
             },
             "sideline_quant_intersection": {
-              "n": 104,
-              "mae": 2.0749,
-              "rmse": 2.8645,
-              "bias": 0.3046
+              "n": 323,
+              "mae": 1.4671,
+              "rmse": 2.3016,
+              "bias": -0.0355
             }
           }
         },
         "FWD": {
           "counts": {
-            "players": 79,
-            "own_minutes_valid": 79,
-            "sq_minutes_valid": 79,
-            "minutes_intersection": 79,
-            "own_start_valid": 79,
-            "sq_start_valid": 79,
-            "start_intersection": 79,
-            "own_points_valid": 23,
-            "sq_points_valid": 79,
-            "points_intersection": 23
+            "players": 158,
+            "own_minutes_valid": 158,
+            "sq_minutes_valid": 158,
+            "minutes_intersection": 158,
+            "own_start_valid": 158,
+            "sq_start_valid": 158,
+            "start_intersection": 158,
+            "own_points_valid": 102,
+            "sq_points_valid": 158,
+            "points_intersection": 102
           },
           "minutes": {
             "own": {
-              "n": 79,
-              "mae": 9.6268,
-              "rmse": 17.6145,
-              "bias": -4.8916
+              "n": 158,
+              "mae": 10.7019,
+              "rmse": 20.1689,
+              "bias": -3.1143
             },
             "sideline_quant": {
-              "n": 79,
-              "mae": 7.4052,
-              "rmse": 12.928,
-              "bias": -0.7835
+              "n": 158,
+              "mae": 9.5234,
+              "rmse": 17.6365,
+              "bias": 1.1114
             },
             "own_intersection": {
-              "n": 79,
-              "mae": 9.6268,
-              "rmse": 17.6145,
-              "bias": -4.8916
+              "n": 158,
+              "mae": 10.7019,
+              "rmse": 20.1689,
+              "bias": -3.1143
             },
             "sideline_quant_intersection": {
-              "n": 79,
-              "mae": 7.4052,
-              "rmse": 12.928,
-              "bias": -0.7835
+              "n": 158,
+              "mae": 9.5234,
+              "rmse": 17.6365,
+              "bias": 1.1114
             }
           },
           "starts": {
             "own": {
-              "n": 79,
-              "brier": 0.0931,
-              "bias": -0.0745
+              "n": 158,
+              "brier": 0.0956,
+              "bias": -0.0464
             },
             "sideline_quant": {
-              "n": 79,
-              "brier": 0.0534,
-              "bias": -0.042
+              "n": 158,
+              "brier": 0.069,
+              "bias": -0.0152
             },
             "own_intersection": {
-              "n": 79,
-              "brier": 0.0931,
-              "bias": -0.0745
+              "n": 158,
+              "brier": 0.0956,
+              "bias": -0.0464
             },
             "sideline_quant_intersection": {
-              "n": 79,
-              "brier": 0.0534,
-              "bias": -0.042
+              "n": 158,
+              "brier": 0.069,
+              "bias": -0.0152
             }
           },
           "points": {
             "own": {
-              "n": 23,
-              "mae": 1.9435,
-              "rmse": 2.9522,
-              "bias": -0.9991
+              "n": 102,
+              "mae": 1.27,
+              "rmse": 2.4152,
+              "bias": -0.3559
             },
             "sideline_quant": {
-              "n": 79,
-              "mae": 1.0527,
-              "rmse": 2.2311,
-              "bias": -0.3145
+              "n": 158,
+              "mae": 1.1017,
+              "rmse": 2.2028,
+              "bias": -0.1415
             },
             "own_intersection": {
-              "n": 23,
-              "mae": 1.9435,
-              "rmse": 2.9522,
-              "bias": -0.9991
+              "n": 102,
+              "mae": 1.27,
+              "rmse": 2.4152,
+              "bias": -0.3559
             },
             "sideline_quant_intersection": {
-              "n": 23,
-              "mae": 1.9449,
-              "rmse": 2.6901,
-              "bias": -0.3056
+              "n": 102,
+              "mae": 1.3298,
+              "rmse": 2.3006,
+              "bias": -0.0445
             }
           }
         },
         "GKP": {
           "counts": {
-            "players": 76,
-            "own_minutes_valid": 76,
-            "sq_minutes_valid": 76,
-            "minutes_intersection": 76,
-            "own_start_valid": 76,
-            "sq_start_valid": 76,
-            "start_intersection": 76,
-            "own_points_valid": 0,
-            "sq_points_valid": 76,
-            "points_intersection": 0
+            "players": 152,
+            "own_minutes_valid": 152,
+            "sq_minutes_valid": 152,
+            "minutes_intersection": 152,
+            "own_start_valid": 152,
+            "sq_start_valid": 152,
+            "start_intersection": 152,
+            "own_points_valid": 76,
+            "sq_points_valid": 152,
+            "points_intersection": 76
           },
           "minutes": {
             "own": {
-              "n": 76,
-              "mae": 2.7434,
-              "rmse": 8.5192,
-              "bias": -0.3566
+              "n": 152,
+              "mae": 2.2323,
+              "rmse": 7.6923,
+              "bias": -0.1897
             },
             "sideline_quant": {
-              "n": 76,
-              "mae": 2.3735,
-              "rmse": 4.6492,
-              "bias": -0.1768
+              "n": 152,
+              "mae": 2.0649,
+              "rmse": 3.7737,
+              "bias": -0.0558
             },
             "own_intersection": {
-              "n": 76,
-              "mae": 2.7434,
-              "rmse": 8.5192,
-              "bias": -0.3566
+              "n": 152,
+              "mae": 2.2323,
+              "rmse": 7.6923,
+              "bias": -0.1897
             },
             "sideline_quant_intersection": {
-              "n": 76,
-              "mae": 2.3735,
-              "rmse": 4.6492,
-              "bias": -0.1768
+              "n": 152,
+              "mae": 2.0649,
+              "rmse": 3.7737,
+              "bias": -0.0558
             }
           },
           "starts": {
             "own": {
-              "n": 76,
-              "brier": 0.0084,
-              "bias": -0.0041
+              "n": 152,
+              "brier": 0.007,
+              "bias": -0.0022
             },
             "sideline_quant": {
-              "n": 76,
-              "brier": 0.0025,
-              "bias": -0.0017
+              "n": 152,
+              "brier": 0.0016,
+              "bias": -0.0004
             },
             "own_intersection": {
-              "n": 76,
-              "brier": 0.0084,
-              "bias": -0.0041
+              "n": 152,
+              "brier": 0.007,
+              "bias": -0.0022
             },
             "sideline_quant_intersection": {
-              "n": 76,
-              "brier": 0.0025,
-              "bias": -0.0017
+              "n": 152,
+              "brier": 0.0016,
+              "bias": -0.0004
             }
           },
           "points": {
             "own": {
-              "n": 0,
-              "mae": null,
-              "rmse": null,
-              "bias": null
+              "n": 76,
+              "mae": 0.5028,
+              "rmse": 1.2535,
+              "bias": 0.0664
             },
             "sideline_quant": {
-              "n": 76,
-              "mae": 0.5635,
-              "rmse": 1.3538,
-              "bias": 0.0889
+              "n": 152,
+              "mae": 0.5197,
+              "rmse": 1.2752,
+              "bias": 0.0639
             },
             "own_intersection": {
-              "n": 0,
-              "mae": null,
-              "rmse": null,
-              "bias": null
+              "n": 76,
+              "mae": 0.5028,
+              "rmse": 1.2535,
+              "bias": 0.0664
             },
             "sideline_quant_intersection": {
-              "n": 0,
-              "mae": null,
-              "rmse": null,
-              "bias": null
+              "n": 76,
+              "mae": 0.476,
+              "rmse": 1.1914,
+              "bias": 0.0389
             }
           }
         },
         "MID": {
           "counts": {
-            "players": 300,
-            "own_minutes_valid": 300,
-            "sq_minutes_valid": 300,
-            "minutes_intersection": 300,
-            "own_start_valid": 300,
-            "sq_start_valid": 300,
-            "start_intersection": 300,
-            "own_points_valid": 118,
-            "sq_points_valid": 300,
-            "points_intersection": 118
+            "players": 601,
+            "own_minutes_valid": 601,
+            "sq_minutes_valid": 601,
+            "minutes_intersection": 601,
+            "own_start_valid": 601,
+            "sq_start_valid": 601,
+            "start_intersection": 601,
+            "own_points_valid": 419,
+            "sq_points_valid": 601,
+            "points_intersection": 419
           },
           "minutes": {
             "own": {
-              "n": 300,
-              "mae": 13.2997,
-              "rmse": 22.354,
-              "bias": -1.8842
+              "n": 601,
+              "mae": 12.9876,
+              "rmse": 21.7858,
+              "bias": -1.9226
             },
             "sideline_quant": {
-              "n": 300,
-              "mae": 13.1426,
-              "rmse": 21.38,
-              "bias": 2.4604
+              "n": 601,
+              "mae": 13.2864,
+              "rmse": 21.3559,
+              "bias": 2.2775
             },
             "own_intersection": {
-              "n": 300,
-              "mae": 13.2997,
-              "rmse": 22.354,
-              "bias": -1.8842
+              "n": 601,
+              "mae": 12.9876,
+              "rmse": 21.7858,
+              "bias": -1.9226
             },
             "sideline_quant_intersection": {
-              "n": 300,
-              "mae": 13.1426,
-              "rmse": 21.38,
-              "bias": 2.4604
+              "n": 601,
+              "mae": 13.2864,
+              "rmse": 21.3559,
+              "bias": 2.2775
             }
           },
           "starts": {
             "own": {
-              "n": 300,
-              "brier": 0.1204,
-              "bias": -0.0165
+              "n": 601,
+              "brier": 0.1095,
+              "bias": -0.0189
             },
             "sideline_quant": {
-              "n": 300,
-              "brier": 0.0962,
-              "bias": 0.0063
+              "n": 601,
+              "brier": 0.0948,
+              "bias": 0.0019
             },
             "own_intersection": {
-              "n": 300,
-              "brier": 0.1204,
-              "bias": -0.0165
+              "n": 601,
+              "brier": 0.1095,
+              "bias": -0.0189
             },
             "sideline_quant_intersection": {
-              "n": 300,
-              "brier": 0.0962,
-              "bias": 0.0063
+              "n": 601,
+              "brier": 0.0948,
+              "bias": 0.0019
             }
           },
           "points": {
             "own": {
-              "n": 118,
-              "mae": 1.7694,
-              "rmse": 2.883,
-              "bias": -0.7735
+              "n": 419,
+              "mae": 1.1628,
+              "rmse": 2.1685,
+              "bias": -0.332
             },
             "sideline_quant": {
-              "n": 300,
-              "mae": 1.121,
-              "rmse": 2.2084,
-              "bias": -0.054
+              "n": 601,
+              "mae": 1.0491,
+              "rmse": 2.0018,
+              "bias": 0.0265
             },
             "own_intersection": {
-              "n": 118,
-              "mae": 1.7694,
-              "rmse": 2.883,
-              "bias": -0.7735
+              "n": 419,
+              "mae": 1.1628,
+              "rmse": 2.1685,
+              "bias": -0.332
             },
             "sideline_quant_intersection": {
-              "n": 118,
-              "mae": 1.9435,
-              "rmse": 2.7911,
-              "bias": -0.0044
+              "n": 419,
+              "mae": 1.2496,
+              "rmse": 2.1094,
+              "bias": 0.0754
             }
           }
         }
@@ -994,96 +1538,97 @@
       "by_gw_type": {
         "Single": {
           "counts": {
-            "players": 674,
-            "own_minutes_valid": 674,
-            "sq_minutes_valid": 674,
-            "minutes_intersection": 674,
-            "own_start_valid": 674,
-            "sq_start_valid": 674,
-            "start_intersection": 674,
-            "own_points_valid": 245,
-            "sq_points_valid": 674,
-            "points_intersection": 245
+            "players": 1349,
+            "own_minutes_valid": 1349,
+            "sq_minutes_valid": 1349,
+            "minutes_intersection": 1349,
+            "own_start_valid": 1349,
+            "sq_start_valid": 1349,
+            "start_intersection": 1349,
+            "own_points_valid": 920,
+            "sq_points_valid": 1349,
+            "points_intersection": 920
           },
           "minutes": {
             "own": {
-              "n": 674,
-              "mae": 12.1193,
-              "rmse": 21.4688,
-              "bias": -1.7791
+              "n": 1349,
+              "mae": 12.2975,
+              "rmse": 22.315,
+              "bias": -1.8879
             },
             "sideline_quant": {
-              "n": 674,
-              "mae": 11.8123,
-              "rmse": 20.5217,
-              "bias": 1.8415
+              "n": 1349,
+              "mae": 12.4239,
+              "rmse": 21.5728,
+              "bias": 1.6036
             },
             "own_intersection": {
-              "n": 674,
-              "mae": 12.1193,
-              "rmse": 21.4688,
-              "bias": -1.7791
+              "n": 1349,
+              "mae": 12.2975,
+              "rmse": 22.315,
+              "bias": -1.8879
             },
             "sideline_quant_intersection": {
-              "n": 674,
-              "mae": 11.8123,
-              "rmse": 20.5217,
-              "bias": 1.8415
+              "n": 1349,
+              "mae": 12.4239,
+              "rmse": 21.5728,
+              "bias": 1.6036
             }
           },
           "starts": {
             "own": {
-              "n": 674,
-              "brier": 0.0955,
-              "bias": -0.0209
+              "n": 1349,
+              "brier": 0.0972,
+              "bias": -0.0219
             },
             "sideline_quant": {
-              "n": 674,
-              "brier": 0.0778,
-              "bias": 0.0033
+              "n": 1349,
+              "brier": 0.0847,
+              "bias": 0.0006
             },
             "own_intersection": {
-              "n": 674,
-              "brier": 0.0955,
-              "bias": -0.0209
+              "n": 1349,
+              "brier": 0.0972,
+              "bias": -0.0219
             },
             "sideline_quant_intersection": {
-              "n": 674,
-              "brier": 0.0778,
-              "bias": 0.0033
+              "n": 1349,
+              "brier": 0.0847,
+              "bias": 0.0006
             }
           },
           "points": {
             "own": {
-              "n": 245,
-              "mae": 1.8585,
-              "rmse": 2.8994,
-              "bias": -0.5908
+              "n": 920,
+              "mae": 1.2079,
+              "rmse": 2.194,
+              "bias": -0.2685
             },
             "sideline_quant": {
-              "n": 674,
-              "mae": 1.0724,
-              "rmse": 2.0882,
-              "bias": 0.0367
+              "n": 1349,
+              "mae": 1.0394,
+              "rmse": 1.9677,
+              "bias": 0.0142
             },
             "own_intersection": {
-              "n": 245,
-              "mae": 1.8585,
-              "rmse": 2.8994,
-              "bias": -0.5908
+              "n": 920,
+              "mae": 1.2079,
+              "rmse": 2.194,
+              "bias": -0.2685
             },
             "sideline_quant_intersection": {
-              "n": 245,
-              "mae": 1.9994,
-              "rmse": 2.8132,
-              "bias": 0.0985
+              "n": 920,
+              "mae": 1.2709,
+              "rmse": 2.1425,
+              "bias": 0.0201
             }
           }
         }
       }
     },
     "gameweeks": [
-      12
+      12,
+      13
     ]
   }
 }
