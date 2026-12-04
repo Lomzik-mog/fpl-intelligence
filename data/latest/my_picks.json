@@ -1,20 +1,27 @@
 {
   "active_chip": null,
-  "automatic_subs": [],
+  "automatic_subs": [
+    {
+      "entry": 7443730,
+      "element_in": 115,
+      "element_out": 31,
+      "event": 13
+    }
+  ],
   "entry_history": {
     "event": 13,
-    "points": 31,
-    "total_points": 759,
-    "rank": 8456435,
-    "rank_sort": 8612479,
-    "overall_rank": 1559335,
-    "percentile_rank": 75,
+    "points": 36,
+    "total_points": 764,
+    "rank": 8662672,
+    "rank_sort": 8814440,
+    "overall_rank": 1542904,
+    "percentile_rank": 80,
     "overall_rank_percentage": "14",
     "bank": 105,
     "value": 1035,
     "event_transfers": 0,
     "event_transfers_cost": 0,
-    "points_on_bench": 9
+    "points_on_bench": 4
   },
   "picks": [
     {
@@ -26,7 +33,7 @@
       "element_type": 1
     },
     {
-      "element": 112,
+      "element": 115,
       "position": 2,
       "multiplier": 1,
       "is_captain": false,
@@ -34,7 +41,7 @@
       "element_type": 2
     },
     {
-      "element": 449,
+      "element": 112,
       "position": 3,
       "multiplier": 1,
       "is_captain": false,
@@ -42,7 +49,7 @@
       "element_type": 2
     },
     {
-      "element": 31,
+      "element": 449,
       "position": 4,
       "multiplier": 1,
       "is_captain": false,
@@ -50,11 +57,11 @@
       "element_type": 2
     },
     {
-      "element": 40,
+      "element": 124,
       "position": 5,
       "multiplier": 1,
       "is_captain": false,
-      "is_vice_captain": true,
+      "is_vice_captain": false,
       "element_type": 3
     },
     {
@@ -82,11 +89,11 @@
       "element_type": 3
     },
     {
-      "element": 124,
+      "element": 40,
       "position": 9,
       "multiplier": 1,
       "is_captain": false,
-      "is_vice_captain": false,
+      "is_vice_captain": true,
       "element_type": 3
     },
     {
@@ -122,7 +129,7 @@
       "element_type": 4
     },
     {
-      "element": 115,
+      "element": 31,
       "position": 14,
       "multiplier": 0,
       "is_captain": false,
