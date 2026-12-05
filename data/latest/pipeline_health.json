@@ -1,16 +1,17 @@
 {
  "schema_version": 1,
- "generated_at_utc": "2026-12-04T20:29:50Z",
+ "generated_at_utc": "2026-12-05T14:04:17Z",
  "ok": false,
  "problems": [
   "экзамен не отработал туры: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11"
  ],
  "checks": {
-  "next_gw": 14,
+  "next_gw": 15,
   "snapshot_gws": [
    12,
    13,
-   14
+   14,
+   15
   ],
   "last_snapshot_age_hours": 0.0,
   "next_gw_snapshot": true,
