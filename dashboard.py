@@ -711,21 +711,27 @@ def fmt_price(value):
     return "—" if pd.isna(value) else f"£{value:.1f}m"
 
 
-tab_main, tab_team = st.tabs(["📊 Общий пул игроков", "👤 Моя команда (Entry 7443730)"])
+tab_stats, tab_fc, tab_team = st.tabs([
+    "📊 Статистика",
+    "🔮 Прогноз",
+    "👤 Моя команда (Entry 7443730)",
+])
 
-with tab_main:
+with tab_stats:
     df_work = out_sorted
     display_columns = [
         "web_name", "team_short", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw",
-        "minutes", "expected_goals", "expected_assists", "goals_scored", "assists", "minutes_abs_diff",
+        "minutes", "expected_goals", "expected_assists", "goals_scored", "assists",
+        "total_points", "minutes_abs_diff",
         "sq_p_ge_6", "sq_p_ge_10",
         "NPxG_per90", "OPxA_per90", "SPxA_per90",
     ]
     headers = [
         "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
         "Сложн. 1 GW", "Сложн. 5 GW",
-        "Min.", "xG", "xA", "Голы", "Ассисты", "|Δ| минут",
+        "Min.", "xG", "xA", "Голы", "Ассисты",
+        "Очки", "|Δ| минут",
         "6+ points", "10+ points",
         "NPxG/90", "OPxA/90", "SPxA/90",
     ]
@@ -747,8 +753,10 @@ with tab_main:
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
-    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "|Δ| минут", "xG", "xA", "Голы", "Ассисты", "NPxG/90", "OPxA/90", "SPxA/90"]:
+    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "|Δ| минут", "xG", "xA", "NPxG/90", "OPxA/90", "SPxA/90"]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
+    for column in ["Голы", "Ассисты", "Очки"]:
+        df_display[column] = pd.to_numeric(df_display[column], errors="coerce").fillna(0).astype(int)
     for column in ["6+ points", "10+ points"]:
         df_display[column] = (pd.to_numeric(df_display[column], errors="coerce") * 100.0).round(1)
     st.markdown(f"<h2 style='margin-bottom: 16px;'>📊 Игроки на GW {next_gw}</h2>", unsafe_allow_html=True)
@@ -899,7 +907,7 @@ with tab_main:
     """
     
     # Заголовки
-    NUMERIC_COLS = {"Цена", "Сложн. 1 GW", "Сложн. 5 GW", "Min.", "xG", "xA", "Голы", "Ассисты", "|Δ| минут", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
+    NUMERIC_COLS = {"Цена", "Сложн. 1 GW", "Сложн. 5 GW", "Min.", "xG", "xA", "Голы", "Ассисты", "Очки", "|Δ| минут", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
     SPARK_COLS = {"Сложн. 1 GW", "Сложн. 5 GW", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
     MAX_VALS = {"Сложн. 1 GW": 4.0, "Сложн. 5 GW": 4.0, "6+ points": 50, "10+ points": 20, "NPxG/90": 0.70, "OPxA/90": 0.40, "SPxA/90": 0.16}
 
@@ -1077,6 +1085,43 @@ document.querySelectorAll('.ms-table th').forEach(function(th) {
         <span style="margin-left: 16px; color: #94A3B8;">↕ — клик по заголовку для сортировки</span>
     </div>
     """, unsafe_allow_html=True)
+
+with tab_fc:
+    # Прогноз на целевой тур: только предиктивные колонки, отсортировано по xP.
+    # В отличие от «Статистики» здесь нет фактических цифр сезона — чтобы
+    # выбор состава не смешивался с тем, что игрок уже набрал.
+    st.header(f"🔮 Прогноз на GW {next_gw}")
+    df_fc = out_sorted.copy()
+    fc_cols = [
+        "web_name", "team_short", "position", "price", "next_opponent",
+        "fixture_difficulty", "difficulty_5gw",
+        "sq_xP_gw", "sq_p_ge_6", "sq_p_ge_10",
+    ]
+    fc_headers = [
+        "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
+        "Сложн. 1 GW", "Сложн. 5 GW",
+        "xP", "6+ points", "10+ points",
+    ]
+    missing_fc = [c for c in fc_cols if c not in df_fc.columns]
+    if missing_fc:
+        st.error(f"В данных нет колонок для прогноза: {missing_fc}")
+    else:
+        df_fc_disp = df_fc[fc_cols].copy()
+        df_fc_disp.columns = fc_headers
+        df_fc_disp["Цена"] = df_fc_disp["Цена"].apply(fmt_price)
+        for column in ["Сложн. 1 GW", "Сложн. 5 GW", "xP"]:
+            df_fc_disp[column] = pd.to_numeric(df_fc_disp[column], errors="coerce").round(2)
+        for column in ["6+ points", "10+ points"]:
+            df_fc_disp[column] = (
+                pd.to_numeric(df_fc_disp[column], errors="coerce") * 100.0
+            ).round(1)
+        # Пересортировка внутри вкладки: xP по убыванию, пустые — в конце.
+        df_fc_disp = df_fc_disp.sort_values("xP", ascending=False, na_position="last")
+        st.caption(
+            f"xP — ожидаемые очки Sideline Quant на GW {next_gw}. "
+            "Столбцы «6+» и «10+» — вероятность набрать 6 и 10 очков и больше, %."
+        )
+        st.dataframe(df_fc_disp, use_container_width=True, hide_index=True)
 
 with tab_team:
     st.header(f"👤 Анализ команды на GW {next_gw}")
