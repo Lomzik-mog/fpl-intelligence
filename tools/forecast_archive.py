@@ -393,7 +393,10 @@ def build_forecast_snapshot(
     )
     try:
         from xp_model import xp_map_from_sq
-        xp_by_id = xp_map_from_sq(data_dir, resolved_gw, sq_rows_agg)
+        xp_by_id = xp_map_from_sq(
+            data_dir, resolved_gw, sq_rows_agg,
+            as_of_utc=_format_utc_iso(deadline_dt),
+        )
         for item in players_out:
             xr = xp_by_id.get(item["fpl_id"])
             xpv = xr.get("xP") if xr else None

@@ -364,13 +364,27 @@ def build_xp(data_dir):
     return df, gw, None
 
 
-def xp_map_from_sq(data_dir, target_gw, sq_rows_agg):
-    """xP для архиватора: минуты из свежих SQ-строк целевого тура."""
+def xp_map_from_sq(data_dir, target_gw, sq_rows_agg, as_of_utc=None):
+    """xP для архиватора: минуты из свежих SQ-строк целевого тура.
+
+    as_of_utc — граница доступной информации (дедлайн тура). Если передана,
+    клубные средние берутся только по сыгранным к этому моменту матчам, как
+    и в build_xp. Без неё используется сезонное среднее, что даёт look-ahead.
+    """
     boot, elements, team_names, _nxt, _fx, ms_p, ms_t, pmap = load_inputs(data_dir)
     fixtures = [
         f for f in json.loads((Path(data_dir) / "latest" / "fixtures.json").read_text(encoding="utf-8-sig"))
         if f.get("event") == target_gw
     ]
+    team_rates = None
+    if as_of_utc:
+        matches_path = Path(data_dir) / "markstats" / "matches_latest.json"
+        if matches_path.exists():
+            try:
+                matches = json.loads(matches_path.read_text(encoding="utf-8-sig"))
+                team_rates, _n = rates_as_of(matches, as_of_utc)
+            except (OSError, ValueError):
+                team_rates = None
     mins_by_id = {}
     for r in sq_rows_agg:
         pid = r.get("player_id")
@@ -388,7 +402,9 @@ def xp_map_from_sq(data_dir, target_gw, sq_rows_agg):
             },
         }
         mins_by_id[int(pid)] = msrc.resolve_minutes(pseudo)
-    rows = compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id)
+    rows = compute_xp_rows(
+        elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id, team_rates
+    )
     return {r["fpl_id"]: r for r in rows}
 
 

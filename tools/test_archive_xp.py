@@ -1,4 +1,4 @@
-﻿import json
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,6 +57,50 @@ class TestXPArchive(unittest.TestCase):
                    "sq_p_start_mean": 1.0, "sq_p_start60_mean": 0.9}]
             m = xm.xp_map_from_sq(d, 13, sq)
             self.assertAlmostEqual(m[1]["xP"], 5.48, places=2)
+
+    def test_xp_map_from_sq_honours_cutoff(self):
+        """Архиватор должен считать lambda только по сыгранным матчам."""
+        elements, team_names, fixtures, ms_p, ms_t, pmap = _inputs()
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "latest").mkdir()
+            (d / "markstats").mkdir()
+            boot = {"elements": list(elements.values()),
+                    "teams": [{"id": 1, "name": "A"}, {"id": 2, "name": "B"}],
+                    "events": [{"id": 13, "is_next": True}]}
+            (d / "latest" / "bootstrap.json").write_text(json.dumps(boot), encoding="utf-8")
+            (d / "latest" / "fixtures.json").write_text(json.dumps(fixtures), encoding="utf-8")
+            ms_p.to_csv(d / "markstats" / "pl_perf_latest.csv", index=False)
+            ms_t.to_csv(d / "markstats" / "team_perf_latest.csv", index=False)
+            pmap.to_csv(d / "player_map.csv", sep=";", index=False)
+            # Матчи: один сыгран до дедлайна, второй — после.
+            # Клубы фикстуры называются A и B (см. _inputs).
+            matches = [
+                {"homeTeam": "A", "awayTeam": "B",
+                 "homeXG": 2.0, "awayXG": 0.5, "startTime": "2026-11-01T15:00:00"},
+                {"homeTeam": "A", "awayTeam": "B",
+                 "homeXG": 0.2, "awayXG": 4.0, "startTime": "2026-12-20T15:00:00"},
+            ]
+            (d / "markstats" / "matches_latest.json").write_text(
+                json.dumps(matches), encoding="utf-8")
+
+            sq = [{"player_id": 1, "sq_e_mins_gw": 90,
+                   "sq_p_start_mean": 1.0, "sq_p_start60_mean": 0.9}]
+            with_cutoff = xm.xp_map_from_sq(
+                d, 13, sq, as_of_utc="2026-12-01T00:00:00")
+            without = xm.xp_map_from_sq(d, 13, sq)
+            # Второй матч тянет средние вниз, поэтому без среза xP ниже.
+            self.assertNotAlmostEqual(with_cutoff[1]["xP"], without[1]["xP"], places=3)
+
+    def test_rates_as_of_used_by_map(self):
+        """Срез должен совпадать с тем, что даёт rates_as_of напрямую."""
+        matches = [
+            {"homeTeam": "Arsenal", "awayTeam": "Chelsea",
+             "homeXG": 2.0, "awayXG": 1.0, "startTime": "2026-11-01T15:00:00"},
+        ]
+        rates, n = xm.rates_as_of(matches, "2026-12-01T00:00:00")
+        self.assertEqual(n, 1)
+        self.assertAlmostEqual(rates["arsenal"][0], 2.0)
 
 
 if __name__ == "__main__":
