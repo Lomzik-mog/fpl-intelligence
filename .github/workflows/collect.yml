@@ -40,6 +40,10 @@ jobs:
         run: python tools/collect.py
 
       - name: Fetch Sideline Quant open projections (CC BY 4.0)
+        # Раньше любой не-304 ответ молча проглатывался, и конвейер шёл
+        # дальше с устаревшим снимком, выдавая xP = 0. Теперь скрипт
+        # возвращает 1, если свежий фид получить не удалось, и шаг падает —
+        # поломка видна в Actions, а не только в дашборде.
         run: python tools/fetch_sideline_quant.py
 
       - name: Build expected-minutes projection
@@ -50,6 +54,35 @@ jobs:
 
       - name: Compute xP v2 ratings
         run: python tools/xp_model.py --data-dir data --top 5
+
+      - name: Fail if xP is empty
+        # Файл xp/gwNN.csv может существовать и при этом быть пустым по xP —
+        # именно так прошла незамеченной поломка на GW14-GW15. Здесь это
+        # становится падением шага.
+        run: |
+          python - <<'PY'
+          import csv, glob, sys
+          files = sorted(glob.glob("data/xp/gw*.csv"))
+          if not files:
+              sys.exit("нет ни одного data/xp/gw*.csv")
+          path = files[-1]
+          with open(path, encoding="utf-8-sig", newline="") as fh:
+              rows = list(csv.DictReader(fh))
+          filled = 0
+          for row in rows:
+              value = (row.get("xP") or "").strip().lower()
+              if value in ("", "nan", "none", "null"):
+                  continue
+              try:
+                  float(value)
+              except ValueError:
+                  continue
+              filled += 1
+          ratio = filled / len(rows) if rows else 0.0
+          print(f"{path}: {filled}/{len(rows)} строк с xP ({ratio:.1%})")
+          if ratio < 0.90:
+              sys.exit(f"xP почти пустой: {ratio:.1%} < 90%")
+          PY
 
       - name: Validate local data snapshot
         run: python tools/validate_data.py
@@ -65,6 +98,14 @@ jobs:
       - name: Pipeline health
         if: always()
         run: python tools/pipeline_health.py --data-dir data
+
+      - name: Upload health report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-health
+          path: data/latest/pipeline_health.json
+          if-no-files-found: warn
 
       - name: Commit snapshots
         run: |

@@ -323,6 +323,10 @@ def build_forecast_snapshot(
                 "start_prob_mean": _to_float_or_none(sq_item.get("sq_p_start_mean")),
                 "start_prob_min": _to_float_or_none(sq_item.get("sq_p_start_min")),
                 "start60_prob_mean": _to_float_or_none(sq_item.get("sq_p_start60_mean")),
+                # Вероятность выхода со скамейки. Нужна для очков за выход:
+                # p_start — это только старт, а cameo живёт отдельным полем.
+                "cameo_prob_mean": _to_float_or_none(sq_item.get("sq_p_cameo_mean")),
+                "unused_prob_mean": _to_float_or_none(sq_item.get("sq_p_unused_mean")),
                 "xp_gw": _to_float_or_none(sq_item.get("sq_xP_gw")),
                 "bonus_gw": _to_float_or_none(sq_item.get("sq_bonus_mean_gw")),
                 "defcon_gw": _to_float_or_none(sq_item.get("sq_xp_defcon_gw")),

@@ -214,3 +214,67 @@ def load_snapshot(path: Path, target_gw: int):
     if not isinstance(rows, list) or not rows:
         raise ValueError("sideline_quant.json не содержит строк прогнозов")
     return aggregate_player_rows(rows), metadata
+
+
+def load_snapshot_with_fallback(data_dir, target_gw: int):
+    """Загрузить свежий снимок SQ, а при несовпадении тура — предыдущий.
+
+    Зачем (06.12.2026): провайдер хранит только текущий тур, и на границе
+    GW `latest.json` отдаёт 404, пока не выпущен новый прогноз. Раньше это
+    приводило к пустому xP во всём дашборде. Теперь дашборд может показать
+    данные последнего доступного тура и явно пометить их как устаревшие.
+
+    Возвращает (rows, metadata, fallback_info) или (None, None, info) если
+    пригодных данных нет. metadata дополняется полями:
+        is_stale_gw — True, если тур снимка не совпадает с целевым
+        snapshot_gw — тур, которому реально принадлежат данные
+    """
+    latest_dir = Path(data_dir) / "latest"
+    primary = latest_dir / "sideline_quant.json"
+    info: dict[str, Any] = {"used": False, "snapshot_gw": None, "is_stale_gw": False,
+                            "path": None, "reason": None}
+    if primary.exists():
+        try:
+            rows, metadata = load_snapshot(primary, target_gw)
+            info.update(used=True, snapshot_gw=metadata.get("gameweek"), path=str(primary))
+            return rows, metadata, info
+        except ValueError as exc:
+            info["reason"] = str(exc)
+        except Exception as exc:  # noqa: BLE001
+            info["reason"] = f"load failed: {exc}"
+    else:
+        info["reason"] = "sideline_quant.json отсутствует"
+
+    # Fallback: самый свежий снимок из истории, у которого есть metadata.
+    best = None
+    history = Path(data_dir) / "history" / "sideline_quant"
+    if history.exists():
+        for candidate in sorted(history.glob("gw*/*.json")):
+            try:
+                with candidate.open("r", encoding="utf-8") as file:
+                    doc = json.load(file)
+                meta = doc.get("metadata") or {}
+                gw = int(meta.get("gameweek", -1))
+                rows = doc.get("rows")
+                if gw < 1 or not isinstance(rows, list) or not rows:
+                    continue
+                stamp = str(meta.get("generated_at", ""))
+                if best is None or (gw, stamp) > (best[0], best[1]):
+                    best = (gw, stamp, candidate, meta)
+            except Exception:  # noqa: BLE001 - повреждённый файл истории пропускаем
+                continue
+    if best is not None:
+        gw, stamp, candidate, meta = best
+        try:
+            rows = aggregate_player_rows(json.loads(candidate.read_text(encoding="utf-8"))["rows"])
+        except Exception as exc:  # noqa: BLE001
+            info["reason"] = f"{info['reason']}; fallback unreadable: {exc}"
+            return None, None, info
+        meta = dict(meta)
+        meta["is_stale_gw"] = True
+        meta["snapshot_gw"] = gw
+        meta["stale_reason"] = info["reason"]
+        info.update(used=True, snapshot_gw=gw, is_stale_gw=True,
+                    path=str(candidate), reason=info["reason"])
+        return rows, meta, info
+    return None, None, info

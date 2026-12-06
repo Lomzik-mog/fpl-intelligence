@@ -152,7 +152,7 @@ st.markdown("""
 
 
 from tools.minutes_model import build_minutes_projection
-from tools.sideline_quant import load_snapshot as load_sideline_snapshot
+from tools.sideline_quant import load_snapshot_with_fallback
 from tools.minutes_comparison import (
     LARGE_GAP_MINUTES,
     build_minutes_comparison,
@@ -196,7 +196,10 @@ FPL_TEAM_TO_MARKSTATS_TEAM = {
 }
 
 POSITION_NAMES = {1: "GK", 2: "DEF", 3: "MID", 4: "ATT"}
-GOAL_POINTS = {"GK": 10, "DEF": 6, "MID": 5, "ATT": 4}
+# ИСПРАВЛЕНО 06.12.2026: было {"GK": 10, ...} — вратарь получает за гол 6
+# очков, а не 10. Значение использовалось для расчёта атакующих очков в
+# таблице, то есть завышало вклад гола вратаря в 1.67 раза.
+GOAL_POINTS = {"GK": 6, "DEF": 6, "MID": 5, "ATT": 4}
 
 
 def norm(value: object) -> str:
@@ -451,7 +454,11 @@ def load_data():
         merged[column] = float("nan")
     if SIDELINE_QUANT.exists():
         try:
-            sideline_rows, sideline_metadata = load_sideline_snapshot(SIDELINE_QUANT, next_gw)
+            sideline_rows, sideline_metadata, sideline_info = load_snapshot_with_fallback(
+                DATA_DIR, next_gw
+            )
+            if not sideline_info.get("used"):
+                raise ValueError(sideline_info.get("reason") or "Sideline Quant недоступен")
             sideline_frame = pd.DataFrame(sideline_rows)
             if sideline_frame.empty or sideline_frame["player_id"].duplicated().any():
                 raise ValueError("Sideline Quant player/GW aggregation is empty or contains duplicate IDs")
@@ -463,7 +470,16 @@ def load_data():
             merged = merged.drop(columns=sideline_columns).merge(
                 sideline_frame[keep], on="id", how="left", validate="one_to_one"
             )
-            sideline_metadata = {**sideline_metadata, "status": "loaded", "error": None}
+            # Fallback на предыдущий тур помечаем явно: цифры показываем,
+            # но пользователь должен видеть, что они не про этот GW.
+            sideline_metadata = {
+                **sideline_metadata,
+                "status": "stale_gw" if sideline_info.get("is_stale_gw") else "loaded",
+                "error": None,
+                "is_stale_gw": bool(sideline_info.get("is_stale_gw")),
+                "snapshot_gw": sideline_info.get("snapshot_gw"),
+                "stale_reason": sideline_info.get("reason"),
+            }
         except Exception as exc:
             sideline_metadata = {"status": "invalid_or_mismatched", "error": str(exc)}
     else:
@@ -641,6 +657,12 @@ if COLLECTION_STATUS.exists():
                 "Метрики относятся к популяции, описанной поставщиком в model_accuracy.population; "
                 "это не доказательство точности на всех игроках и не результат нашей независимой проверки."
             )
+elif sideline_metadata.get("status") == "stale_gw":
+    st.warning(
+        f"⚠️ Sideline Quant: показаны данные GW{sideline_metadata.get('snapshot_gw')}, "
+        f"а не GW{next_gw}. Свежий прогноз провайдер ещё не выпустил. "
+        "Колонки SQ xP и стартов относятся к прошлому туру — не используйте их для решений."
+    )
 elif sideline_metadata.get("error"):
     st.warning(
         "Внешний прогноз Sideline Quant пока недоступен: " + str(sideline_metadata["error"]) +

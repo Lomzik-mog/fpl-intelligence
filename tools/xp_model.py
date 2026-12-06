@@ -17,6 +17,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import minutes_source as msrc
+import teams
 
 GOAL_PTS = {"GKP": 6, "DEF": 6, "MID": 5, "FWD": 4}
 CS_PTS = {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0}
@@ -29,13 +30,17 @@ POS_BY_TYPE = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
 FALLBACK_PRIOR_MIN = 450.0
 POS_PRIOR_XG90 = {"GKP": 0.00, "DEF": 0.06, "MID": 0.14, "FWD": 0.35}
 POS_PRIOR_XA90 = {"GKP": 0.01, "DEF": 0.08, "MID": 0.14, "FWD": 0.12}
-TEAM_ALIAS = {"C. Palace": "Crystal Palace", "Coventry": "Coventry City",
-              "Hull": "Hull City", "Ipswich": "Ipswich Town",
-              "Nottm Forest": "Nott'm Forest"}
 
 
 def team_alias(ms_name):
-    return TEAM_ALIAS.get(ms_name, ms_name)
+    """Привести название клуба MarkStats к каноническому виду.
+
+    Делегирует в tools/teams.py — единую карту алиасов для всех источников.
+    Возвращает канонический ключ (нормализованное имя), поэтому все
+    словари, которые с ним сравниваются, тоже должны быть построены по
+    каноническим ключам.
+    """
+    return teams.canonical(ms_name)
 
 
 def lam_pair(home_xg, home_xga, away_xg, away_xga, league_avg, h=HOME_ADV, a=AWAY_ADV):
@@ -45,6 +50,23 @@ def lam_pair(home_xg, home_xga, away_xg, away_xga, league_avg, h=HOME_ADV, a=AWA
 
 def p_clean_sheet(lam_opp):
     return math.exp(-lam_opp) if lam_opp is not None else None
+
+
+def p_clean_sheet_multi(p_list):
+    """Вероятность сухаря хотя бы в одном матче тура (DGW).
+
+    ИСПРАВЛЕНО 06.12.2026: раньше для DGW вероятности складывались
+    (p1 + p2), что давало вероятность > 1 при малом лямбда. Сухарь в
+    каждом матче — независимое событие, поэтому правильная формула
+    1 - ПРОИЗВЕДЕНИЕ(1 - p_i). Для одного матча возвращает p1.
+    """
+    probs = [p for p in p_list if p is not None]
+    if not probs:
+        return None
+    miss_all = 1.0
+    for p in probs:
+        miss_all *= (1.0 - p)
+    return 1.0 - miss_all
 
 
 def e_floor_poisson(lam, k):
@@ -68,11 +90,35 @@ def e_floor_poisson(lam, k):
     return total
 
 
-def appearance_points(p_start, p60):
+def appearance_points(p_start, p60, p_cameo=None):
+    """Ожидаемые очки за выход на поле.
+
+    Правило FPL: 1 очко за любой выход на поле, +1 сверху за 60+ минут.
+
+    ИСПРАВЛЕНО 06.12.2026. Прежняя формула
+        max(0, p_start - p60) + 2 * p60
+    учитывала только старты, но полностью игнорировала выход на замену.
+    Разбор фида Sideline Quant показал, что `p_start` — вероятность
+    именно старта, а выход со скамейки живёт в отдельном поле `p_cameo`,
+    которое у резервистов доходит до 0.53. Например игрок с
+    p_start=0.106, p_cameo=0.532 получал 0.185 ожидаемых очков за выход
+    вместо реальных ~0.74 — почти в 4 раза меньше. По всей лиге это
+    давало недобор ~82 очка за тур (426 против 508 у SQ).
+
+    Теперь:
+        E[app] = 1 * P(выход) + 1 * P(60+)
+        P(выход) = p_start + p_cameo  (взаимоисключающие состояния)
+
+    При p_cameo=None поведение совпадает с прежним (совместимость),
+    но вызывающий код должен передавать p_cameo, если он доступен.
+    """
     if p_start is None:
         return None
-    p60 = p60 or 0.0
-    return 2 * p60 + max(0.0, p_start - p60)
+    p_start = max(0.0, min(1.0, p_start))
+    p60 = max(0.0, min(p_start, p60 or 0.0))
+    cameo = max(0.0, min(1.0 - p_start, p_cameo or 0.0))
+    p_appeared = p_start + cameo
+    return p_appeared + p60
 
 
 def per90(total, minutes):
@@ -125,20 +171,23 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
 
     rate_by_fpl = {int(row["fpl_id"]): rates.get(row["ms_name"]) for row in pmap.to_dict("records")}
 
+    # tstats ключуется каноническими именами (из tools/teams), поэтому и
+    # имена клубов для фикстур приводим к тому же виду.
     fx = {}
     for f in fixtures:
         h, a = f["team_h"], f["team_a"]
-        fx.setdefault(h, []).append(("H", team_names.get(a)))
-        fx.setdefault(a, []).append(("A", team_names.get(h)))
+        fx.setdefault(h, []).append(("H", teams.canonical(team_names.get(a))))
+        fx.setdefault(a, []).append(("A", teams.canonical(team_names.get(h))))
 
     rows = []
     for pid, el in elements.items():
         pos = POS_BY_TYPE.get(el["element_type"], "?")
-        tname = team_names.get(el["team"])
+        tname = teams.canonical(team_names.get(el["team"]))
         mrow = mins_by_id.get(pid)
         minutes = mrow["expected_minutes_gw"] if mrow else None
         p_start = mrow["start_prob"] if mrow else None
         p60 = mrow["start60_prob"] if mrow else None
+        p_cameo = mrow.get("cameo_prob") if mrow else None
         rate = rate_by_fpl.get(pid)
         rate_source = "markstats" if rate is not None else None
         if rate is None:
@@ -161,12 +210,12 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
         games = fx.get(el["team"], [])
         rec = {"fpl_id": pid, "web_name": el["web_name"], "team": tname, "pos": pos,
                "opponents": ", ".join(o for _, o in games) or "BLANK",
-               "minutes_sq": minutes, "p_start": p_start, "p60": p60,
+               "minutes_sq": minutes, "p_start": p_start, "p60": p60, "p_cameo": p_cameo,
                "xg90": xg90, "xa90": xa90, "rate_source": rate_source,
                "xp_goals": None, "xp_assists": None, "xp_cs": None,
                "xp_saves": None, "xp_conceded": None, "xp_cards": None,
                "xp_bonus": None, "xp_defcon": None,
-               "xp_app": appearance_points(p_start, p60), "xP": None}
+               "xp_app": appearance_points(p_start, p60, p_cameo), "xP": None}
 
         if minutes is None or not games or rate is None or tname not in tstats:
             rows.append(rec)
@@ -174,7 +223,7 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
 
         tg, tga = tstats[tname]
         per_fix = minutes / len(games)
-        g = a_ = cs = sv = con = 0.0
+        g = a_ = sv = con = 0.0
         p_cs_list = []
         for side, opp in games:
             ost = tstats.get(opp)
@@ -188,18 +237,23 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
             p_cs_list.append(p_clean_sheet(lam_opp))
             g += per_fix / 90 * xg90 * GOAL_PTS[pos]
             a_ += per_fix / 90 * xa90 * ASSIST_PTS
-            cs += (p60 or 0) * p_clean_sheet(lam_opp) * CS_PTS[pos]
             if pos == "GKP":
                 sv += e_floor_poisson(per_fix / 90 * (saves90 or 0.0), 3)
             if pos in ("GKP", "DEF"):
                 con -= e_floor_poisson(lam_opp * per_fix / 90, 2)
+        # DGW: сухарь — независимое событие в каждом матче, поэтому берём
+        # вероятность хотя бы одного сухаря, а не сумму вероятностей.
+        p_cs_gw = p_clean_sheet_multi(p_cs_list)
+        cs = (p60 or 0) * (p_cs_gw or 0.0) * CS_PTS[pos]
         cards = -(minutes / 90) * ((yc90 or 0) + 3 * (rc90 or 0))
         bon = float((mrow or {}).get("bonus_gw") or 0.0)
         dfc = float((mrow or {}).get("defcon_gw") or 0.0)
         rec.update(xp_goals=round(g, 3), xp_assists=round(a_, 3), xp_cs=round(cs, 3),
                    xp_saves=round(sv, 3), xp_conceded=round(con, 3), xp_cards=round(cards, 3),
                    xp_bonus=round(bon, 3), xp_defcon=round(dfc, 3),
-                   p_cs_avg=round(sum(p_cs_list) / len(p_cs_list), 3) if p_cs_list else None)
+                   p_cs_avg=round(sum(p_cs_list) / len(p_cs_list), 3) if p_cs_list else None,
+                   p_cs_gw=round(p_cs_gw, 4) if p_cs_gw is not None else None,
+                   fixture_count=len(p_cs_list))
         rec["xP"] = round(g + a_ + cs + sv + con + cards + bon + dfc + (rec["xp_app"] or 0), 2)
         rows.append(rec)
 

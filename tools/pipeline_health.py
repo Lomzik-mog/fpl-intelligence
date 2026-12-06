@@ -1,8 +1,29 @@
-"""Здоровье конвейера по артефактам, а не по кодам возврата."""
+"""Здоровье конвейера по артефактам, а не по кодам возврата.
+
+ИСПРАВЛЕНО 06.12.2026. Две проблемы, из-за которых отчёт был бесполезен:
+
+1. Ложный красный флаг. Проверка `ready_gws - exam_gws` сравнивала ВСЕ
+   завершённые туры со списком в backtest_summary. Но архивные снимки
+   до GW12 не существуют (архив появился позже), поэтому экзамен по
+   турам 1..11 невозможен by design. Отчёт вечно писал "экзамен не
+   отработал туры: 1..11" и маскировал настоящие поломки.
+
+2. Не проверялась ЗАПОЛНЕННОСТЬ. `xp/gw15.csv` существовал, но содержал
+   0 непустых xP — health при этом молчал. Именно это скрыло поломку
+   фида Sideline Quant на GW14-GW15.
+
+Теперь: проверяем долю заполненных xP и свежесть фида SQ, а экзамен
+считаем только по турам, для которых предматчевый снимок существует.
+"""
 from __future__ import annotations
-import argparse, json, re
+import argparse, csv, json, re
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Минимальная доля игроков с непустым xP, ниже которой файл считаем пустым.
+MIN_XP_FILL_RATIO = 0.90
+# Допустимый возраст фида Sideline Quant (часы). Фид публикуется раз в сутки.
+MAX_SQ_AGE_HOURS = 48
 
 
 def _dt(s):
@@ -22,6 +43,28 @@ def _load(p):
         return json.loads(Path(p).read_text(encoding="utf-8-sig"))
     except Exception:
         return None
+
+
+def _xp_fill_ratio(path: Path):
+    """Доля строк с непустым xP. None, если файл не читается как CSV."""
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as file:
+            reader = csv.DictReader(file)
+            if not reader.fieldnames or "xP" not in reader.fieldnames:
+                return None
+            total = filled = 0
+            for row in reader:
+                total += 1
+                value = (row.get("xP") or "").strip().lower()
+                if value not in ("", "nan", "none", "null"):
+                    try:
+                        float(value)
+                    except ValueError:
+                        continue
+                    filled += 1
+    except Exception:
+        return None
+    return (filled / total) if total else None
 
 
 def build_health(data_dir, now=None):
@@ -70,6 +113,35 @@ def build_health(data_dir, now=None):
         checks["next_gw_xp_file"] = xp.exists()
         if has and not xp.exists():
             problems.append("снимок GW%d есть, а data/xp/gw%02d.csv нет" % (next_gw, next_gw))
+        elif xp.exists():
+            fill = _xp_fill_ratio(xp)
+            checks["next_gw_xp_fill_ratio"] = round(fill, 4) if fill is not None else None
+            if fill is None:
+                problems.append("data/xp/gw%02d.csv нечитаем" % next_gw)
+            elif fill < MIN_XP_FILL_RATIO:
+                problems.append(
+                    "data/xp/gw%02d.csv почти пустой: xP заполнен у %.1f%% игроков (порог %.0f%%)"
+                    % (next_gw, fill * 100, MIN_XP_FILL_RATIO * 100)
+                )
+
+    # Свежесть и совпадение тура у фида Sideline Quant — главный источник
+    # минут. Проверяем метаданные, а не только наличие файла.
+    sq_meta = _load(d / "latest" / "sideline_quant_meta.json") or {}
+    if sq_meta:
+        sq_gw = sq_meta.get("gameweek")
+        sq_gen = _dt(sq_meta.get("generated_at"))
+        sq_age = (now - sq_gen).total_seconds() / 3600 if sq_gen else None
+        checks["sideline_quant_gw"] = sq_gw
+        checks["sideline_quant_age_hours"] = round(sq_age, 2) if sq_age is not None else None
+        checks["sideline_quant_status"] = sq_meta.get("status")
+        if sq_meta.get("status") == "unavailable":
+            problems.append("фид Sideline Quant недоступен: свежий тур получить не удалось")
+        elif sq_age is not None and sq_age > MAX_SQ_AGE_HOURS:
+            problems.append("фид Sideline Quant старше %d ч (%.1f)" % (MAX_SQ_AGE_HOURS, sq_age))
+        if next_gw is not None and sq_gw is not None and int(sq_gw) != int(next_gw):
+            problems.append(
+                "фид Sideline Quant на GW%s, а ожидается GW%d" % (sq_gw, next_gw)
+            )
     fx = _load(d / "latest" / "fixtures.json") or []
     ready = set()
     for e in events:
@@ -89,14 +161,20 @@ def build_health(data_dir, now=None):
     exams = [int(g) for g in ((summ.get("aggregate") or {}).get("gameweeks") or [])]
     checks["ready_gws"] = sorted(ready)
     checks["exam_gws"] = exams
-    miss_a, miss_e = sorted(ready - have), sorted(ready - set(exams))
+    miss_a = sorted(ready - have)
+    # Экзамен имеет смысл только для туров, где есть предматчевый снимок:
+    # без неизменяемого снимка проверить прогноз нечем.
+    examinable = ready & set(snaps)
+    miss_e = sorted(examinable - set(exams))
+    checks["examinable_gws"] = sorted(examinable)
+    checks["exam_skipped_no_snapshot"] = sorted(ready - set(snaps))
     checks["actuals_missing"] = miss_a
     checks["exam_missing"] = miss_e
     if miss_a:
         problems.append("нет фактов для туров: " + ", ".join(str(g) for g in miss_a))
     if miss_e:
         problems.append("экзамен не отработал туры: " + ", ".join(str(g) for g in miss_e))
-    return {"schema_version": 1, "generated_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    return {"schema_version": 2, "generated_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "ok": not problems, "problems": problems, "checks": checks}
 
 
