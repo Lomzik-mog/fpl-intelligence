@@ -1,0 +1,9 @@
+{
+  "_комментарий": "Личные настройки. Правь руками, код менять не нужно.",
+  "exclude_buy": [
+    "Erling Haaland"
+  ],
+  "horizon_gws": 5,
+  "replacement_candidates": 5,
+  "max_share_of_bank": 1.0
+}

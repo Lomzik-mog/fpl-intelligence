@@ -1,0 +1,119 @@
+import unittest
+
+import squad
+
+
+class TestFreeTransfers(unittest.TestCase):
+    def test_no_history(self):
+        fts, note = squad.free_transfers_from_history([])
+        self.assertIsNone(fts)
+        self.assertIn("неизвестно", note)
+
+    def test_start_of_season(self):
+        rows = [{"event": 1, "event_transfers": 0}]
+        fts, _ = squad.free_transfers_from_history(rows)
+        self.assertEqual(fts, 1)
+
+    def test_accumulates_by_one(self):
+        rows = [
+            {"event": 1, "event_transfers": 0},
+            {"event": 2, "event_transfers": 0},
+            {"event": 3, "event_transfers": 0},
+        ]
+        fts, _ = squad.free_transfers_from_history(rows)
+        # 1 + 1 + 1
+        self.assertEqual(fts, 3)
+
+    def test_capped_at_max(self):
+        rows = [{"event": i, "event_transfers": 0} for i in range(1, 12)]
+        fts, _ = squad.free_transfers_from_history(rows, {"max_extra_free_transfers": 4})
+        self.assertEqual(fts, 4)
+
+    def test_spending_reduces(self):
+        rows = [
+            {"event": 1, "event_transfers": 0},
+            {"event": 2, "event_transfers": 0},
+            {"event": 3, "event_transfers": 2},
+        ]
+        fts, _ = squad.free_transfers_from_history(rows)
+        # 1 -> 2 -> 3, потратили 2 = 1. Первый тур не начисляет.
+        self.assertEqual(fts, 1)
+
+    def test_never_negative(self):
+        rows = [
+            {"event": 1, "event_transfers": 0},
+            {"event": 2, "event_transfers": 5},
+        ]
+        fts, _ = squad.free_transfers_from_history(rows)
+        self.assertEqual(fts, 0)
+
+
+class TestSellPrice(unittest.TestCase):
+    def test_no_profit(self):
+        self.assertEqual(squad.sell_price(5.0, 5.0), 5.0)
+
+    def test_price_drop_is_full(self):
+        self.assertEqual(squad.sell_price(6.0, 5.0), 5.0)
+
+    def test_half_of_growth_kept(self):
+        # Вырос на 0.6, половина прибыли уходит боту: 5.0 + 0.3
+        self.assertAlmostEqual(squad.sell_price(5.0, 5.6), 5.3, places=2)
+
+    def test_growth_rounds_down(self):
+        # 5.0 -> 5.1, половина 0.05 округляется вниз до 5.0
+        self.assertAlmostEqual(squad.sell_price(5.0, 5.1), 5.0, places=2)
+
+
+class TestLimits(unittest.TestCase):
+    RULES = {"squad_size": 15, "team_limit": 3}
+
+    def _mk(self, pos, team):
+        return {"pos": pos, "team": team}
+
+    def test_valid_squad(self):
+        players = (
+            [self._mk("GKP", f"T{i}") for i in range(2)]
+            + [self._mk("DEF", f"T{i}") for i in range(5)]
+            + [self._mk("MID", f"M{i}") for i in range(5)]
+            + [self._mk("FWD", f"F{i}") for i in range(3)]
+        )
+        self.assertEqual(squad.check_limits(players, self.RULES), [])
+
+    def test_wrong_size(self):
+        problems = squad.check_limits([self._mk("GKP", "A")], self.RULES)
+        self.assertTrue(any("вместо 15" in p for p in problems))
+
+    def test_too_many_from_one_club(self):
+        players = (
+            [self._mk("GKP", "A"), self._mk("GKP", "B")]
+            + [self._mk("DEF", "A") for _ in range(5)]
+            + [self._mk("MID", "A") for _ in range(5)]
+            + [self._mk("FWD", "A") for _ in range(3)]
+        )
+        problems = squad.check_limits(players, self.RULES)
+        self.assertTrue(any("лимит 3" in p for p in problems))
+
+    def test_position_balance(self):
+        players = (
+            [self._mk("GKP", "A"), self._mk("GKP", "B")]
+            + [self._mk("DEF", "C"), self._mk("DEF", "D")]
+            + [self._mk("MID", f"M{i}") for i in range(8)]
+            + [self._mk("FWD", f"F{i}") for i in range(3)]
+        )
+        problems = squad.check_limits(players, self.RULES)
+        self.assertTrue(any(p.startswith("DEF") for p in problems))
+        self.assertTrue(any(p.startswith("MID") for p in problems))
+
+
+class TestRules(unittest.TestCase):
+    def test_rules_from_bootstrap(self):
+        rules = squad.load_rules("data")
+        if "_source" not in rules:
+            self.skipTest("bootstrap недоступен")
+        self.assertEqual(rules["squad_size"], 15)
+        self.assertEqual(rules["team_limit"], 3)
+        self.assertEqual(rules["sell_on_fee"], 0.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

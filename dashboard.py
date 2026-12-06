@@ -738,9 +738,10 @@ if "team_short" not in merged.columns:
     )
 
 
-tab_stats, tab_fc, tab_team = st.tabs([
+tab_stats, tab_fc, tab_plan, tab_team = st.tabs([
     "📊 Статистика",
     "🔮 Прогноз",
+    "🎯 План на 5 туров",
     "👤 Моя команда (Entry 7443730)",
 ])
 
@@ -1135,6 +1136,193 @@ with tab_fc:
             "Столбцы «6+» и «10+» — вероятность набрать 6 и 10 очков и больше, %."
         )
         st.dataframe(df_fc_disp, width='stretch', hide_index=True)
+
+with tab_plan:
+    st.header("🎯 План на 5 туров: где состав теряет очки")
+    st.caption(
+        "Модель смотрит на календарь, силу соперника, минуты и риск. "
+        "Минуты и вероятности старта взяты из ближайшего тура — это допущение, "
+        "а не прогноз травм."
+    )
+
+    try:
+        import sys as _sys
+        if str(ROOT) not in _sys.path:
+            _sys.path.insert(0, str(ROOT))
+        from tools import horizon as _horizon
+        from tools import squad as _squad
+        from tools import weaknesses as _weak
+        from tools import replacements as _repl
+        from tools import personal_config as _pcfg
+
+        _cfg = _pcfg.load_config(ROOT / "config" / "personal.json")
+        _hz_gws = int(_cfg.get("horizon_gws") or 5)
+
+        _xp_path = DATA_DIR / "xp" / f"gw{next_gw:02d}.csv"
+        if not _xp_path.exists():
+            st.warning(f"Нет расчёта xP для GW{next_gw}. Дождись прогона робота.")
+        else:
+            _xp_df = pd.read_csv(_xp_path, encoding="utf-8-sig")
+            _as_of = None
+            _lam_path = DATA_DIR / "xp" / f"gw{next_gw:02d}.lambda.json"
+            if _lam_path.exists():
+                try:
+                    _lam = json.loads(_lam_path.read_text(encoding="utf-8-sig"))
+                    if _lam.get("lam_source") == "matches_as_of_deadline":
+                        _as_of = _lam.get("lam_as_of")
+                except (OSError, ValueError):
+                    _as_of = None
+
+            _per_gw, _summary, _hmeta = _horizon.build_horizon(
+                DATA_DIR, _xp_df, next_gw, _hz_gws, as_of_utc=_as_of
+            )
+
+            if _summary.empty:
+                st.warning("Не удалось посчитать горизонт: нет календаря или ставок.")
+            else:
+                _state = _squad.build_squad(DATA_DIR, _xp_df)
+                if _state.get("error"):
+                    st.error(_state["error"])
+                else:
+                    # --- Состояние команды ---
+                    _c1, _c2, _c3, _c4 = st.columns(4)
+                    _c1.metric("Банк", f"{_state['bank']:.1f}m")
+                    _c2.metric("Стоимость", f"{_state['value']:.1f}m")
+                    _ft = _state.get("fts")
+                    _c3.metric(
+                        "Свободных трансферов",
+                        _ft if _ft is not None else "?",
+                        help=_state.get("ft_note"),
+                    )
+                    _c4.metric("Туров в плане", _hz_gws)
+
+                    if _ft is None:
+                        st.info(
+                            f"⚠️ {_state.get('ft_note')}. Число трансферов "
+                            "можно ввести вручную ниже — модель учтёт его "
+                            "в подсказках."
+                        )
+                        _manual_ft = st.number_input(
+                            "Свободных трансферов сейчас", min_value=0,
+                            max_value=5, value=1, step=1,
+                            key="manual_ft",
+                        )
+                        _state["fts"] = int(_manual_ft)
+
+                    _limits = _squad.check_limits(_state["players"], _state["rules"])
+                    if _limits:
+                        st.error("Состав нарушает правила: " + "; ".join(_limits))
+                    else:
+                        st.success(
+                            f"Состав легален: 15 игроков, лимит "
+                            f"{_state['rules']['team_limit']} из клуба соблюдён."
+                        )
+
+                    # --- Слабые места ---
+                    _findings = _weak.diagnose(_state, _summary, _per_gw)
+                    _sm = _weak.summarise(_findings)
+
+                    st.subheader("Слабые места состава")
+                    if _sm.empty:
+                        st.success("Явных слабых мест не найдено.")
+                    else:
+                        _sev_color = {
+                            "критично": "🔴", "важно": "🟠", "внимание": "🟡"
+                        }
+                        _sm_show = _sm.copy()
+                        _sm_show.insert(
+                            0, "", _sm_show["худшее"].map(
+                                lambda s: _sev_color.get(s, "•")
+                            )
+                        )
+                        _sm_show = _sm_show.rename(columns={
+                            "player": "Игрок", "team": "Клуб", "pos": "Поз",
+                            "price": "Цена", "проблем": "Проблем",
+                            "худшее": "Худшее", "причины": "Что не так",
+                        })
+                        _sm_show = _sm_show.drop(columns=["вес"])
+                        st.dataframe(_sm_show, width="stretch", hide_index=True)
+
+                    # --- Разбор по игроку ---
+                    if _findings:
+                        _names = _sm["player"].tolist()
+                        _pick = st.selectbox(
+                            "Разобрать игрока и подобрать замену", _names,
+                            key="plan_player",
+                        )
+                        _mine = [
+                            f for f in _findings
+                            if f["player"] == _pick
+                        ]
+                        for _f in _mine:
+                            st.markdown(
+                                f"- **{_f['severity']}** · {_f['kind']}: "
+                                f"{_f['detail']}"
+                            )
+
+                        _cands = _repl.build_candidates(_state, _summary, _cfg)
+                        _target = next(
+                            (f for f in _mine if f.get("fpl_id")), None
+                        )
+                        if _target:
+                            _variants, _note = _repl.replacements_for(
+                                _target, _state, _per_gw, _cands, _cfg
+                            )
+                            st.caption(_note)
+                            if _variants:
+                                _vf = pd.DataFrame(_variants).rename(columns={
+                                    "web_name": "Игрок", "team": "Клуб",
+                                    "pos": "Поз", "price": "Цена",
+                                    "xp_horizon": f"xP за {_hz_gws} туров",
+                                    "delta": "Прирост xP",
+                                    "affordable": "Хватает денег",
+                                })
+                                _vf = _vf.drop(columns=["fpl_id"])
+                                st.dataframe(_vf, width="stretch",
+                                             hide_index=True)
+                            else:
+                                st.info("Легальных вариантов замены нет.")
+
+                    # --- Запреты ---
+                    _excluded = _repl.excluded_report(
+                        _repl.build_candidates(_state, _summary, _cfg), _cfg
+                    )
+                    if _excluded:
+                        st.caption(
+                            "Исключены из рекомендаций по твоим настройкам: "
+                            + ", ".join(_excluded)
+                            + " · правится в config/personal.json"
+                        )
+
+                    # --- Календарь ---
+                    st.subheader(f"Календарь на {_hz_gws} туров")
+                    _cal = _summary[
+                        _summary["fpl_id"].isin(
+                            [p["fpl_id"] for p in _state["players"]]
+                        )
+                    ].sort_values("xp_horizon", ascending=False)
+                    _cal_cols = [c for c in _cal.columns if c.startswith("xp_gw")]
+                    _cal_show = _cal[
+                        ["web_name", "team", "pos"] + _cal_cols + ["xp_horizon"]
+                    ].rename(columns={
+                        "web_name": "Игрок", "team": "Клуб", "pos": "Поз",
+                        "xp_horizon": "Всего",
+                    })
+                    st.dataframe(
+                        _cal_show.round(2), width="stretch", hide_index=True
+                    )
+
+                    # --- Допущения ---
+                    with st.expander("Что модель предполагает (важно понимать)"):
+                        for _a in _hmeta.get("assumptions", []):
+                            st.markdown(f"- {_a}")
+                        st.caption(
+                            f"Источник силы клубов: {_hmeta.get('lam_source')}, "
+                            f"матчей {_hmeta.get('lam_matches')}, "
+                            f"срез на {_hmeta.get('as_of') or 'сезон'}."
+                        )
+    except Exception as _exc:
+        st.error(f"План не построен: {type(_exc).__name__}: {_exc}")
 
 with tab_team:
     st.header(f"👤 Анализ команды на GW {next_gw}")
