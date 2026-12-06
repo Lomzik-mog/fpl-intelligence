@@ -1208,6 +1208,12 @@ with tab_plan:
                             key="manual_ft",
                         )
                         _state["fts"] = int(_manual_ft)
+                    else:
+                        st.caption(
+                            f"Свободных трансферов: **{_ft}** — "
+                            f"{_state.get('ft_note')}. "
+                            "Считается по правилам FPL из истории туров."
+                        )
 
                     _limits = _squad.check_limits(_state["players"], _state["rules"])
                     if _limits:
@@ -1282,6 +1288,35 @@ with tab_plan:
                                              hide_index=True)
                             else:
                                 st.info("Легальных вариантов замены нет.")
+
+                    # --- План трансферов ---
+                    st.subheader("Что менять в первую очередь")
+                    _plan, _plan_note = _repl.plan_transfers(
+                        _findings, _state, _per_gw, _cands, _cfg
+                    )
+                    st.caption(_plan_note)
+                    _plan_rows = []
+                    for _p in _plan:
+                        _fd = _p["finding"]
+                        _best = _p["variants"][0] if _p["variants"] else None
+                        _plan_rows.append({
+                            "": "✅" if _p["within_fts"] else "⏸",
+                            "#": _p["priority"],
+                            "Продать": _fd["player"],
+                            "Причина": _fd["kind"],
+                            "Купить": _best["web_name"] if _best else "—",
+                            "Цена": f"{_best['price']:.1f}m" if _best else "—",
+                            "Прирост xP": (f"{_best['delta']:+.2f}"
+                                           if _best else "—"),
+                        })
+                    st.dataframe(
+                        pd.DataFrame(_plan_rows), width="stretch",
+                        hide_index=True,
+                    )
+                    st.caption(
+                        "✅ — укладывается в свободные трансферы, "
+                        "⏸ — ждёт следующего тура."
+                    )
 
                     # --- Запреты ---
                     _excluded = _repl.excluded_report(

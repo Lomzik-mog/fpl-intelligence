@@ -150,5 +150,63 @@ class TestRules(unittest.TestCase):
         self.assertEqual(rules["sell_on_fee"], 0.5)
 
 
+class TestHistoryParsing(unittest.TestCase):
+    """Регресс: FPL отдаёт историю как dict с ключом current."""
+
+    def test_dict_shape_is_parsed(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import pandas as pd
+
+        hist = {
+            "current": [
+                {"event": 1, "event_transfers": 0},
+                {"event": 2, "event_transfers": 0},
+                {"event": 3, "event_transfers": 1},
+            ],
+            "past": [],
+            "chips": [],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "latest").mkdir()
+            (d / "latest" / "my_history.json").write_text(
+                json.dumps(hist), encoding="utf-8")
+            # Минимальный bootstrap: только правила и пустые списки.
+            (d / "latest" / "bootstrap.json").write_text(json.dumps({
+                "elements": [], "teams": [], "events": [],
+                "game_settings": {"max_extra_free_transfers": 4},
+            }), encoding="utf-8")
+            (d / "latest" / "my_picks.json").write_text(json.dumps({
+                "picks": [], "entry_history": {"bank": 0, "value": 0, "event": 3},
+            }), encoding="utf-8")
+
+            state = squad.build_squad(d, pd.DataFrame())
+            # 1 -> 2 -> 3, минус 1 потраченный = 2
+            self.assertEqual(state["fts"], 2)
+
+    def test_missing_history_gives_none(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "latest").mkdir()
+            (d / "latest" / "bootstrap.json").write_text(json.dumps({
+                "elements": [], "teams": [], "events": [],
+                "game_settings": {"max_extra_free_transfers": 4},
+            }), encoding="utf-8")
+            (d / "latest" / "my_picks.json").write_text(json.dumps({
+                "picks": [], "entry_history": {"bank": 0, "value": 0, "event": 3},
+            }), encoding="utf-8")
+
+            state = squad.build_squad(d, pd.DataFrame())
+            self.assertIsNone(state["fts"])
+            self.assertIn("неизвестно", state["ft_note"])
+
+
 if __name__ == "__main__":
     unittest.main()

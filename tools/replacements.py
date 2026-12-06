@@ -146,10 +146,77 @@ def replacements_for(
     return variants, note
 
 
+def plan_transfers(findings, squad_state, per_gw, candidates, config=None):
+    """План трансферов с учётом числа свободных.
+
+    Слабые места ранжируются по важности, и на каждое предлагается замена,
+    пока хватает свободных трансферов. Остальное помечается как «на
+    следующий тур» — модель не предлагает больше, чем можно сделать.
+
+    Возвращает (план, пояснение):
+      план — список dict: finding, variants, note, within_fts, priority
+    """
+    cfg = config or personal_config.load_config()
+    fts = squad_state.get("fts")
+    if fts is None:
+        fts = 1  # без данных исходим из одного трансфера
+
+    # Порядок: сначала критичные, потом важные, потом внимание.
+    order = {"критично": 0, "важно": 1, "внимание": 2}
+    ranked = sorted(
+        findings, key=lambda f: order.get(f.get("severity"), 9)
+    )
+
+    # Один игрок может дать несколько находок — берём по одному на игрока.
+    seen, unique = set(), []
+    for f in ranked:
+        if f.get("fpl_id") in seen:
+            continue
+        seen.add(f.get("fpl_id"))
+        unique.append(f)
+
+    plan = []
+    taken = set()  # кого уже предложили купить: дважды в один состав нельзя
+    for i, f in enumerate(unique):
+        variants, note = replacements_for(
+            f, squad_state, per_gw, candidates, cfg
+        )
+        # Убираем уже предложенных в предыдущих пунктах плана.
+        fresh = [v for v in variants if v["fpl_id"] not in taken]
+        if variants and not fresh:
+            note = "все подходящие варианты уже заняты другими пунктами плана"
+        elif len(fresh) < len(variants):
+            note += f" (скрыто уже предложенных: {len(variants) - len(fresh)})"
+
+        plan.append({
+            "finding": f,
+            "variants": fresh,
+            "note": note,
+            "within_fts": i < fts,
+            "priority": i + 1,
+        })
+        # Занимаем только лучший вариант: следующие пункты возьмут других.
+        if fresh and i < fts:
+            taken.add(fresh[0]["fpl_id"])
+
+    made = min(fts, len(unique))
+    extra = len(unique) - made
+    if extra > 0:
+        note = (f"Свободных трансферов {fts}: закрываем {made} "
+                f"самых важных мест, ещё {extra} — в следующие туры "
+                f"(или за -4 очка)")
+    else:
+        note = f"Свободных трансферов {fts}: хватает на все {len(unique)} мест"
+    return plan, note
+
+
 def excluded_report(candidates, config=None):
-    """Сколько кандидатов отсечено личными запретами и кто именно."""
+    """Кто из кандидатов отсечён личными запретами.
+
+    Нужен, чтобы запрет был виден в интерфейсе, а не молчал: пользователь
+    должен понимать, что модель не «забыла» игрока, а исключила по настройке.
+    """
     cfg = config or personal_config.load_config()
     if candidates.empty or "excluded" not in candidates:
         return []
-    names = candidates[candidates["excluded"]]["web_name"].tolist()
-    return names
+    return candidates[candidates["excluded"]]["web_name"].tolist()

@@ -176,7 +176,15 @@ def build_squad(data_dir, xp_df, rules=None):
     if hist_path.exists():
         try:
             hist = json.loads(hist_path.read_text(encoding="utf-8-sig"))
-            rows = hist.get("current") or hist if isinstance(hist, list) else []
+            # FPL отдаёт {'current': [...], 'past': [...], 'chips': [...]}.
+            # Скобки обязательны: без них тернарный оператор связывается
+            # иначе, чем ожидается, и список превращается в пустой.
+            if isinstance(hist, dict):
+                rows = hist.get("current") or []
+            elif isinstance(hist, list):
+                rows = hist
+            else:
+                rows = []
             fts, ft_note = free_transfers_from_history(rows, rules)
         except (OSError, ValueError) as exc:
             ft_note = f"история не прочитана: {exc}"
