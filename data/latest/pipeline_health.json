@@ -1,10 +1,8 @@
 {
- "schema_version": 1,
- "generated_at_utc": "2026-12-06T18:02:44Z",
- "ok": false,
- "problems": [
-  "экзамен не отработал туры: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11"
- ],
+ "schema_version": 2,
+ "generated_at_utc": "2026-12-06T20:31:46Z",
+ "ok": true,
+ "problems": [],
  "checks": {
   "next_gw": 15,
   "snapshot_gws": [
@@ -13,9 +11,13 @@
    14,
    15
   ],
-  "last_snapshot_age_hours": 0.0,
+  "last_snapshot_age_hours": 0.04,
   "next_gw_snapshot": true,
   "next_gw_xp_file": true,
+  "next_gw_xp_fill_ratio": 0.9971,
+  "sideline_quant_gw": 15,
+  "sideline_quant_age_hours": 16.93,
+  "sideline_quant_status": "unchanged",
   "ready_gws": [
    1,
    2,
@@ -35,8 +37,11 @@
    12,
    13
   ],
-  "actuals_missing": [],
-  "exam_missing": [
+  "examinable_gws": [
+   12,
+   13
+  ],
+  "exam_skipped_no_snapshot": [
    1,
    2,
    3,
@@ -48,6 +53,8 @@
    9,
    10,
    11
-  ]
+  ],
+  "actuals_missing": [],
+  "exam_missing": []
  }
 }
