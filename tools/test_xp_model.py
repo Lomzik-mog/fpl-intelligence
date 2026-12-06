@@ -98,5 +98,60 @@ class TestXP(unittest.TestCase):
         self.assertIsNone(xm.per90(6, 0))
 
 
+class TestLookAhead(unittest.TestCase):
+    """Срез клубных средних на момент прогноза (устранение look-ahead)."""
+
+    MATCHES = [
+        {"homeTeam": "Arsenal", "awayTeam": "Chelsea",
+         "homeXG": 2.0, "awayXG": 1.0, "startTime": "2026-11-01T15:00:00"},
+        {"homeTeam": "Chelsea", "awayTeam": "Arsenal",
+         "homeXG": 3.0, "awayXG": 0.0, "startTime": "2026-12-05T15:00:00"},
+        {"homeTeam": "Spurs", "awayTeam": "Leeds",
+         "homeXG": 1.0, "awayXG": 1.0, "startTime": "2026-12-20T15:00:00"},
+    ]
+
+    def test_rates_use_only_finished_matches(self):
+        rates, n = xm.rates_as_of(self.MATCHES, "2026-12-01T00:00:00")
+        self.assertEqual(n, 1)
+        # Arsenal: один матч, 2.0 забитых, 1.0 пропущенных
+        self.assertAlmostEqual(rates["arsenal"][0], 2.0)
+        self.assertAlmostEqual(rates["arsenal"][1], 1.0)
+
+    def test_later_cutoff_adds_matches(self):
+        early, n_early = xm.rates_as_of(self.MATCHES, "2026-12-01T00:00:00")
+        late, n_late = xm.rates_as_of(self.MATCHES, "2026-12-10T00:00:00")
+        self.assertLess(n_early, n_late)
+        # второй матч: Arsenal забил 0 и пропустил 3
+        self.assertAlmostEqual(late["arsenal"][0], 1.0)
+        self.assertAlmostEqual(late["arsenal"][1], 2.0)
+
+    def test_future_match_is_excluded(self):
+        rates, n = xm.rates_as_of(self.MATCHES, "2026-12-10T00:00:00")
+        self.assertEqual(n, 2)
+        self.assertNotIn("leeds", rates)  # матч 20.12 ещё не сыгран
+
+    def test_alias_applied_to_match_teams(self):
+        rates, _ = xm.rates_as_of(self.MATCHES, "2026-12-25T00:00:00")
+        self.assertIn("spurs", rates)
+        self.assertIn("arsenal", rates)
+        self.assertNotIn("Arsenal", rates)
+
+    def test_bad_match_rows_skipped(self):
+        matches = [
+            {"homeTeam": "Arsenal", "awayTeam": "Chelsea",
+             "homeXG": None, "awayXG": 1.0, "startTime": "2026-11-01T15:00:00"},
+            {"homeTeam": "Arsenal", "awayTeam": "Chelsea",
+             "homeXG": 1.0, "awayXG": 1.0, "startTime": "2026-11-08T15:00:00"},
+        ]
+        rates, n = xm.rates_as_of(matches, "2026-12-01T00:00:00")
+        self.assertEqual(n, 2)          # обе строки прошли по дате
+        self.assertEqual(rates["arsenal"][2], 1)  # но посчитан только валидный
+
+    def test_empty_history_returns_empty(self):
+        rates, n = xm.rates_as_of(self.MATCHES, "2026-01-01T00:00:00")
+        self.assertEqual(n, 0)
+        self.assertEqual(rates, {})
+
+
 if __name__ == "__main__":
     unittest.main()

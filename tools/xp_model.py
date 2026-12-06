@@ -48,6 +48,46 @@ def lam_pair(home_xg, home_xga, away_xg, away_xga, league_avg, h=HOME_ADV, a=AWA
     return (h * home_xg * away_xga / league_avg, a * away_xg * home_xga / league_avg)
 
 
+def build_team_rates(matches):
+    """Средние xG/xGA на матч по клубам из списка матчей MarkStats.
+
+    Ключ — каноническое имя клуба. Матчи с неполными xG пропускаются.
+    """
+    agg = {}
+    for match in matches:
+        try:
+            home = teams.canonical(match["homeTeam"])
+            away = teams.canonical(match["awayTeam"])
+            home_xg = float(match["homeXG"])
+            away_xg = float(match["awayXG"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if home_xg != home_xg or away_xg != away_xg:  # NaN
+            continue
+        for club, xg, xga in ((home, home_xg, away_xg), (away, away_xg, home_xg)):
+            slot = agg.setdefault(club, {"xg": 0.0, "xga": 0.0, "n": 0})
+            slot["xg"] += xg
+            slot["xga"] += xga
+            slot["n"] += 1
+    return {
+        club: (vals["xg"] / vals["n"], vals["xga"] / vals["n"], vals["n"])
+        for club, vals in agg.items()
+        if vals["n"] > 0
+    }
+
+
+def rates_as_of(matches, as_of_utc):
+    """Клубные средние только по матчам, начавшимся раньше as_of_utc.
+
+    Закрывает look-ahead: без среза в lambda попадают матчи, которых на
+    момент прогноза ещё не было (в MarkStats это сезонное среднее,
+    включая незавершённые туры).
+    """
+    cutoff = str(as_of_utc)[:19]
+    played = [m for m in matches if str(m.get("startTime", ""))[:19] < cutoff]
+    return build_team_rates(played), len(played)
+
+
 def p_clean_sheet(lam_opp):
     return math.exp(-lam_opp) if lam_opp is not None else None
 
@@ -148,12 +188,25 @@ def load_inputs(data_dir):
     return boot, elements, team_names, nxt, fixtures, ms_p, ms_t, pmap
 
 
-def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id):
-    """Чистое ядро xP: минуты уже резолвнуты (SQ или другой источник)."""
+def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id,
+                    team_rates=None):
+    """Чистое ядро xP: минуты уже резолвнуты (SQ или другой источник).
+
+    team_rates — необязательный срез клубных xG/xGA на момент прогноза
+    (см. rates_as_of). Если передан, заменяет сезонные средние MarkStats,
+    убирая look-ahead. Возвращает (rows, meta) с описанием источника lambda.
+    """
     league_avg = float(ms_t["xG (11v11)"].mean())
-    tstats = {}
-    for rd in ms_t.to_dict("records"):
-        tstats[team_alias(rd["Team"])] = (float(rd["xG (11v11)"]), float(rd["xGA (11v11)"]))
+    if team_rates:
+        tstats = {club: (vals[0], vals[1]) for club, vals in team_rates.items()}
+        lam_source = "matches_as_of_deadline"
+        lam_matches = max(vals[2] for vals in team_rates.values())
+    else:
+        tstats = {}
+        for rd in ms_t.to_dict("records"):
+            tstats[team_alias(rd["Team"])] = (float(rd["xG (11v11)"]), float(rd["xGA (11v11)"]))
+        lam_source = "season_to_date"
+        lam_matches = None
 
     def _rate(v):
         try:
@@ -257,7 +310,15 @@ def compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id
         rec["xP"] = round(g + a_ + cs + sv + con + cards + bon + dfc + (rec["xp_app"] or 0), 2)
         rows.append(rec)
 
+    LAST_LAMBDA_META.clear()
+    LAST_LAMBDA_META.update(lam_source=lam_source, lam_matches=lam_matches)
     return rows
+
+
+# Сведения об источнике lambda последнего вызова compute_xp_rows. Список
+# остаётся возвращаемым значением ради совместимости с существующими
+# вызывающими; метаданные читаются отсюда.
+LAST_LAMBDA_META = {}
 
 
 def build_xp(data_dir):
@@ -268,11 +329,38 @@ def build_xp(data_dir):
     _, snap_path, snap = found
     mtable = msrc.build_minutes_table(snap)
     mins_by_id = {r["fpl_id"]: r for r in mtable["rows"]}
-    rows = compute_xp_rows(elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id)
+    # Срез клубных средних на момент снимка: убирает look-ahead в lambda.
+    # Дедлайн снимка — верхняя граница доступной информации; если его нет,
+    # падаем на время генерации снимка.
+    as_of = (snap.get("snapshot") or {}).get("deadline_time_utc") \
+        or (snap.get("snapshot") or {}).get("generated_at_utc")
+    team_rates = None
+    if as_of:
+        matches_path = Path(data_dir) / "markstats" / "matches_latest.json"
+        if matches_path.exists():
+            try:
+                matches = json.loads(matches_path.read_text(encoding="utf-8-sig"))
+                team_rates, n_played = rates_as_of(matches, as_of)
+                if team_rates:
+                    print(f"lambda: срез на {as_of} — {n_played} завершённых матчей")
+            except (OSError, ValueError) as exc:
+                print(f"lambda: срез недоступен ({exc}), используем сезонные средние")
+    rows = compute_xp_rows(
+        elements, team_names, fixtures, ms_p, ms_t, pmap, mins_by_id, team_rates
+    )
+    lam_meta = dict(LAST_LAMBDA_META)
+    lam_meta["lam_as_of"] = as_of
     df = pd.DataFrame(rows)
+    df.attrs["lambda_meta"] = lam_meta
     out = Path(data_dir) / "xp"
     out.mkdir(parents=True, exist_ok=True)
     df.sort_values("xP", ascending=False).to_csv(out / f"gw{gw:02d}.csv", index=False, encoding="utf-8-sig")
+    # Пометка источника lambda рядом с CSV: бэктест должен знать, была ли
+    # lambda посчитана честно на момент дедлайна или по сезонным средним
+    # (последнее даёт оптимистичные метрики).
+    (out / f"gw{gw:02d}.lambda.json").write_text(
+        json.dumps(lam_meta, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     return df, gw, None
 
 
