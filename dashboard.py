@@ -711,6 +711,27 @@ def fmt_price(value):
     return "—" if pd.isna(value) else f"£{value:.1f}m"
 
 
+# Сокращение названий клубов. Считается один раз и до вкладок: колонку
+# используют и «Статистика», и «Моя команда». Раньше она создавалась внутри
+# первой вкладки, из-за чего вкладка команды падала с KeyError 'team_short'.
+TEAM_SHORT = {
+    "Liverpool": "LIV", "Chelsea": "CHE", "Man City": "MCI", "Arsenal": "ARS",
+    "Man Utd": "MUN", "Tottenham": "TOT", "Newcastle": "NEW", "Aston Villa": "AVL",
+    "Brighton": "BHA", "West Ham": "WHU", "Crystal Palace": "CRY", "Bournemouth": "BOU",
+    "Fulham": "FUL", "Wolves": "WOL", "Everton": "EVE", "Brentford": "BRE",
+    "Not'tm Forest": "NFO", "Luton": "LUT", "Burnley": "BUR", "Sheffield Utd": "SHU",
+    "Leeds": "LEE", "Ipswich": "IPS", "Leicester": "LEI", "Southampton": "SOU",
+    "Hull City": "HUL", "Sunderland": "SUN", "Middlesbrough": "MID", "Norwich": "NOR",
+    "Watford": "WAT", "Stoke": "STK", "Swansea": "SWA", "Cardiff": "CAR",
+    "Spurs": "TOT", "Nott'm Forest": "NFO",
+    # Текущий состав АПЛ-2026/27: без этих строк fallback давал COV/IPS/NOT
+    "Coventry City": "COV", "Ipswich Town": "IPS", "Nottm Forest": "NFO",
+}
+out_sorted["team_short"] = out_sorted["team_name"].map(
+    lambda name: TEAM_SHORT.get(name, str(name)[:3].upper())
+)
+
+
 tab_stats, tab_fc, tab_team = st.tabs([
     "📊 Статистика",
     "🔮 Прогноз",
@@ -735,20 +756,6 @@ with tab_stats:
         "6+ points", "10+ points",
         "NPxG/90", "OPxA/90", "SPxA/90",
     ]
-
-    # Сокращение названий клубов
-    team_mapping = {
-        "Liverpool": "LIV", "Chelsea": "CHE", "Man City": "MCI", "Arsenal": "ARS",
-        "Man Utd": "MUN", "Tottenham": "TOT", "Newcastle": "NEW", "Aston Villa": "AVL",
-        "Brighton": "BHA", "West Ham": "WHU", "Crystal Palace": "CRY", "Bournemouth": "BOU",
-        "Fulham": "FUL", "Wolves": "WOL", "Everton": "EVE", "Brentford": "BRE",
-        "Not'tm Forest": "NFO", "Luton": "LUT", "Burnley": "BUR", "Sheffield Utd": "SHU",
-        "Leeds": "LEE", "Ipswich": "IPS", "Leicester": "LEI", "Southampton": "SOU",
-        "Hull City": "HUL", "Sunderland": "SUN", "Middlesbrough": "MID", "Norwich": "NOR",
-        "Watford": "WAT", "Stoke": "STK", "Swansea": "SWA", "Cardiff": "CAR",
-        "Spurs": "TOT", "Nott'm Forest": "NFO"
-    }
-    df_work["team_short"] = df_work["team_name"].map(lambda x: team_mapping.get(x, x[:3].upper()))
 
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
