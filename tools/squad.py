@@ -54,7 +54,8 @@ def free_transfers_from_history(history_rows, rules=None):
     """Сколько бесплатных трансферов накоплено к следующему туру.
 
     Правило FPL: каждый тур даёт +1 FT, потолок — max_extra_free_transfers
-    (обычно 4, иногда 5). Неиспользованные накапливаются, но не выше потолка.
+    (обычно 4). Неиспользованные накапливаются, но не выше потолка.
+    Первый тур сезона стартует с 1 FT, стартовый состав ничего не тратит.
 
     history_rows — список из entry/history/ (поля event, event_transfers).
     Возвращает (fts, пояснение).
@@ -64,15 +65,25 @@ def free_transfers_from_history(history_rows, rules=None):
     if not history_rows:
         return None, "нет истории туров — число трансферов неизвестно"
 
-    rows = sorted(history_rows, key=lambda r: r.get("event") or 0)
+    rows = sorted(
+        (r for r in history_rows if r.get("event") is not None),
+        key=lambda r: int(r["event"]),
+    )
+    if not rows:
+        return None, "в истории нет туров — число трансферов неизвестно"
+
+    first_event = int(rows[0]["event"])
     fts = 1  # старт сезона
     for r in rows:
+        ev = int(r["event"])
         used = int(r.get("event_transfers") or 0)
-        # Первый тур истории — стартовый состав, тратить ещё нечего.
-        if r.get("event") == min(x.get("event") or 0 for x in rows):
-            fts = max(0, fts - used)
+        if ev != first_event:
+            # Каждый новый тур начисляет один трансфер, но не выше потолка.
+            fts = min(cap, fts + 1)
+        # Стартовый состав (первый тур истории) ничего не тратит, но если
+        # история начинается не с GW1, траты всё равно учитываем.
+        if ev == first_event and ev == 1:
             continue
-        fts = min(cap, fts + 1)
         fts = max(0, fts - used)
     return fts, f"накоплено по истории {len(rows)} туров, потолок {cap}"
 

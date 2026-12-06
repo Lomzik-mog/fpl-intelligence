@@ -47,6 +47,41 @@ class TestFreeTransfers(unittest.TestCase):
         fts, _ = squad.free_transfers_from_history(rows)
         self.assertEqual(fts, 0)
 
+    def test_wildcard_spend_counts(self):
+        # Уайлдкард тратит много игроков, но FT не уходит в минус.
+        rows = [
+            {"event": 1, "event_transfers": 0},
+            {"event": 2, "event_transfers": 9},
+        ]
+        fts, _ = squad.free_transfers_from_history(rows)
+        self.assertEqual(fts, 0)
+
+    def test_history_starting_late(self):
+        # История может не содержать GW1 (FPL обрезает или запрос упал).
+        # Тогда первый тур истории НЕ даёт бонус, но траты учитываются.
+        rows = [
+            {"event": 5, "event_transfers": 2},
+            {"event": 6, "event_transfers": 0},
+        ]
+        fts, _ = squad.free_transfers_from_history(rows)
+        # старт 1, GW5: без бонуса, минус 2 = 0; GW6: +1 = 1
+        self.assertEqual(fts, 1)
+
+    def test_unsorted_history(self):
+        rows = [
+            {"event": 3, "event_transfers": 0},
+            {"event": 1, "event_transfers": 0},
+            {"event": 2, "event_transfers": 0},
+        ]
+        fts, _ = squad.free_transfers_from_history(rows)
+        self.assertEqual(fts, 3)
+
+    def test_saving_banks_but_capped(self):
+        # Копим 6 туров без трат: должно упереться в потолок 4.
+        rows = [{"event": i, "event_transfers": 0} for i in range(1, 8)]
+        fts, _ = squad.free_transfers_from_history(rows)
+        self.assertEqual(fts, 4)
+
 
 class TestSellPrice(unittest.TestCase):
     def test_no_profit(self):

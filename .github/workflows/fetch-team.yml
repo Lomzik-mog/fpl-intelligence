@@ -31,6 +31,9 @@ jobs:
           git config user.name "fpl-bot"
           git config user.email "fpl-bot@users.noreply.github.com"
           git add data/latest/my_picks.json data/latest/my_picks_meta.json
+          if [ -f data/latest/my_history.json ]; then
+            git add data/latest/my_history.json
+          fi
           if git diff --cached --quiet; then
             echo "No squad changes to commit"
           else

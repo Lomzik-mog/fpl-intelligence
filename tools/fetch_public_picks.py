@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP_FILE = ROOT / "data" / "latest" / "bootstrap.json"
 OUTPUT_FILE = ROOT / "data" / "latest" / "my_picks.json"
 META_FILE = ROOT / "data" / "latest" / "my_picks_meta.json"
+HISTORY_FILE = ROOT / "data" / "latest" / "my_history.json"
 ENTRY_ID = os.environ.get("FPL_ENTRY_ID", "7443730").strip()
 BASE_URL = "https://fantasy.premierleague.com/api"
 USER_AGENT = "FPL-Intelligence/0.8.x (personal FPL analytics; public endpoint)"
@@ -158,6 +159,21 @@ def main() -> int:
     print(f"SUCCESS: saved 15 unique picks for GW{gw}; captain element ID={captain}")
     print(f"Updated: {OUTPUT_FILE.relative_to(ROOT)}")
     print(f"Metadata: {META_FILE.relative_to(ROOT)}")
+
+    # История туров нужна, чтобы посчитать свободные трансферы: публичный
+    # API не отдаёт их напрямую, но отдаёт число сделанных трансферов по
+    # каждому туру, из которого накопление восстанавливается по правилам.
+    try:
+        history = get_json(f"{BASE_URL}/entry/{ENTRY_ID}/history/")
+        rows = history.get("current") or []
+        if not isinstance(rows, list) or not rows:
+            print("WARN: history is empty; free transfers stay unknown")
+        else:
+            atomic_write_json(HISTORY_FILE, history)
+            print(f"History: {HISTORY_FILE.relative_to(ROOT)} ({len(rows)} gameweeks)")
+    except Exception as exc:  # история не должна валить снимок состава
+        print(f"WARN: entry history not fetched: {exc}", file=sys.stderr)
+
     return 0
 
 
