@@ -74,15 +74,47 @@ def diagnose(squad, horizon_summary, per_gw, min_row=None):
                 "numbers": {"status": status, "chance": chance},
             })
 
-        # 2. Нет минут: игрок есть в составе, но почти не выходит.
+        # 2. Мало минут по прогнозу модели.
+        #
+        # Важно: p_start у SQ — это ПРОГНОЗ на матч, а не факт. У игрока,
+        # отыгравшего последние туры в основе, p_start может быть занижен
+        # (Justin: 4 старта из 4, но p_start 0.62). Ставить ему «нет минут»
+        # значит выдавать оценку модели за действительность, поэтому
+        # смотрим ещё и на факт стартов.
         p_start = p.get("p_start")
+        starts = p.get("starts_l4")
+        gws_l4 = p.get("l4_gws")
+        played_all = (
+            starts is not None and gws_l4 is not None
+            and gws_l4 > 0 and starts >= gws_l4
+        )
         if p_start is not None and not pd.isna(p_start) and p_start < RISK_START_PROB:
-            findings.append({
-                **base, "kind": "нет минут", "severity": "критично",
-                "detail": (f"вероятность выхода в основе {p_start:.0%}, "
-                           f"ожидаемые минуты {(p.get('minutes_sq') or 0):.0f}"),
-                "numbers": {"p_start": p_start, "minutes": p.get("minutes_sq")},
-            })
+            if played_all:
+                # Факт против прогноза: не диагноз, а расхождение источников.
+                findings.append({
+                    **base, "kind": "SQ занижает минуты", "severity": "внимание",
+                    "detail": (f"выходил в основе {int(starts)} из "
+                               f"{int(gws_l4)} последних туров, но SQ даёт "
+                               f"{p_start:.0%} старта и "
+                               f"{(p.get('minutes_sq') or 0):.0f} минут"),
+                    "numbers": {"p_start": p_start, "starts_l4": starts,
+                                "l4_gws": gws_l4},
+                })
+            else:
+                played_txt = (
+                    f"выходил в основе {int(starts)} из {int(gws_l4)} "
+                    f"последних туров"
+                    if starts is not None and gws_l4
+                    else "нет данных о стартах"
+                )
+                findings.append({
+                    **base, "kind": "мало минут", "severity": "критично",
+                    "detail": (f"модель ожидает {p_start:.0%} старта и "
+                               f"{(p.get('minutes_sq') or 0):.0f} минут; "
+                               f"{played_txt}"),
+                    "numbers": {"p_start": p_start, "minutes": p.get("minutes_sq"),
+                                "starts_l4": starts, "l4_gws": gws_l4},
+                })
 
         if hz is None or pid not in hz.index:
             continue
@@ -90,7 +122,15 @@ def diagnose(squad, horizon_summary, per_gw, min_row=None):
         xp_h = row.get("xp_horizon")
 
         # 3. Слабый горизонт относительно состава.
-        if order is not None and n >= 5:
+        #
+        # Если минуты уже вызывают вопросы, низкий горизонт — их следствие,
+        # а не отдельная проблема. Иначе один и тот же дефект в данных
+        # считается дважды и игрок выглядит хуже, чем есть.
+        minutes_flagged = (
+            p_start is not None and not pd.isna(p_start)
+            and p_start < RISK_START_PROB
+        )
+        if order is not None and n >= 5 and not minutes_flagged:
             pct = (order.loc[pid] - 1) / max(1, n - 1)
             if pct <= 0.30:
                 findings.append({

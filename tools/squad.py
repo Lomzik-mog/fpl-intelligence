@@ -102,6 +102,32 @@ def sell_price(purchase, current, rules=None):
     return round(purchase + gain * (1 - fee), 1)
 
 
+def _sq_recent_starts(data):
+    """Старты за последние туры из снимка Sideline Quant: {fpl_id: {...}}.
+
+    Возвращает пустой словарь, если снимка нет — тогда решения принимаются
+    только по p_start, и это честно помечается в предупреждениях.
+    """
+    path = Path(data) / "latest" / "sideline_quant.json"
+    if not path.exists():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for row in payload.get("rows", []):
+        pid = row.get("player_id")
+        if pid is None:
+            continue
+        out[int(pid)] = {
+            "starts_l4": row.get("starts_l4"),
+            "l4_gws": row.get("l4_gws"),
+            "mins_l4": row.get("mins_l4"),
+        }
+    return out
+
+
 def build_squad(data_dir, xp_df, rules=None):
     """Собирает состояние команды.
 
@@ -132,6 +158,10 @@ def build_squad(data_dir, xp_df, rules=None):
         int(r["fpl_id"]): r for _, r in xp_df.iterrows()
         if r.get("fpl_id") is not None
     }
+    # История стартов последних туров из SQ. Нужна, чтобы отличать
+    # «модель ожидает мало минут» от «игрок реально не играет»:
+    # p_start — это прогноз, а starts_l4 — факт.
+    sq_starts = _sq_recent_starts(data)
 
     warnings = []
     players = []
@@ -143,6 +173,7 @@ def build_squad(data_dir, xp_df, rules=None):
         pos = POS_BY_TYPE.get(el.get("element_type"), "?")
         current = el.get("now_cost", 0) / 10
         xr = xp_by_id.get(el["id"], {})
+        recent = sq_starts.get(el["id"], {})
         players.append({
             "fpl_id": el["id"],
             "web_name": el.get("web_name"),
@@ -164,6 +195,10 @@ def build_squad(data_dir, xp_df, rules=None):
             "xP": xr.get("xP"),
             "minutes_sq": xr.get("minutes_sq"),
             "p_start": xr.get("p_start"),
+            # Факт последних туров: сколько раз выходил в основе.
+            "starts_l4": recent.get("starts_l4"),
+            "l4_gws": recent.get("l4_gws"),
+            "mins_l4": recent.get("mins_l4"),
         })
 
     eh = picks_data.get("entry_history") or {}
