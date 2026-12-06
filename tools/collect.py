@@ -79,13 +79,17 @@ for e in boot["events"]:
         if not os.path.exists(lp):
             fetch(FPL + "/event/" + str(gid) + "/live/", lp, optional=True)
             print("ready-by-fixtures live_gw" + str(gid))
-    for g in fin:
-        if g == gwf:
-            continue
-        p = "data/history/live_gw" + str(g) + ".json"
-        if not os.path.exists(p):
-            fetch(FPL + "/event/" + str(g) + "/live/", p, optional=True)
-            print("backfilled live_gw" + str(g))
+
+# Бэкфилл пропущенных туров. Раньше этот цикл стоял ВНУТРИ цикла по турам
+# выше и проверял все завершённые туры заново на каждой итерации
+# (14×14 проверок за прогон). Здесь достаточно одного прохода.
+for g in fin:
+    if g == gwf:
+        continue
+    p = "data/history/live_gw" + str(g) + ".json"
+    if not os.path.exists(p):
+        fetch(FPL + "/event/" + str(g) + "/live/", p, optional=True)
+        print("backfilled live_gw" + str(g))
 
 hist = "data/history/bootstrap_daily.csv"
 write_head = not os.path.exists(hist)

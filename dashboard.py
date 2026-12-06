@@ -1134,7 +1134,7 @@ with tab_fc:
             f"xP — ожидаемые очки Sideline Quant на GW {next_gw}. "
             "Столбцы «6+» и «10+» — вероятность набрать 6 и 10 очков и больше, %."
         )
-        st.dataframe(df_fc_disp, use_container_width=True, hide_index=True)
+        st.dataframe(df_fc_disp, width='stretch', hide_index=True)
 
 with tab_team:
     st.header(f"👤 Анализ команды на GW {next_gw}")
@@ -1206,7 +1206,7 @@ with tab_team:
                         pick_display[column] = pd.to_numeric(pick_display[column], errors="coerce").round(2)
                     for column in ["SQ шанс старта / матч %", "6+ points", "10+ points"]:
                         pick_display[column] = (pd.to_numeric(pick_display[column], errors="coerce") * 100.0).round(1)
-                    st.dataframe(pick_display, use_container_width=True, hide_index=True)
+                    st.dataframe(pick_display, width='stretch', hide_index=True)
 
                     starting_types = team_df.loc[team_df["squad_position"] <= 11, "pick_element_type"].value_counts().to_dict()
                     formation = (

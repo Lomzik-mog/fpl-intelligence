@@ -377,10 +377,10 @@ def main():
         top_n = st.number_input("Размер шорт-листа", 5, 30, 10, 1, key="topn_num")
         diag = st.checkbox("Диагностика компонентов xP", value=False, key="diag_tgl")
         c1, c2 = st.columns(2)
-        if c1.button("⟳ Обновить", use_container_width=True):
+        if c1.button("⟳ Обновить", width='stretch'):
             st.cache_data.clear()
             _rerun()
-        if c2.button("Сброс", use_container_width=True):
+        if c2.button("Сброс", width='stretch'):
             for k in ("gw_sel", "sort_sel", "src_sel", "field_tgl", "start_sl",
                       "own_sl", "topn_num", "diag_tgl"):
                 st.session_state.pop(k, None)
@@ -595,7 +595,7 @@ def main():
             st.download_button("⬇ Экспорт CSV (весь отфильтрованный срез)",
                                fdf[export_cols].to_csv(index=False).encode("utf-8-sig"),
                                file_name=f"xp_gw{gw}_srez.csv", mime="text/csv",
-                               use_container_width=True)
+                               width='stretch')
 
         sec(f"🕵 Дифференциалы <i>· ownership ≤ {fmt(max_own,1)}%</i>")
         dif = df[df["xP"].notna() & (df["own_pct"].fillna(100) <= max_own)

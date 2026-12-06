@@ -106,7 +106,7 @@ st.markdown(
     '<h1 class="cap-h1">Капитан и <em>дифференциалы</em></h1>'
     '<p class="cap-sub">Кого ставить с повязкой, кого брать «против поля». xP v2 + ownership + P(start).</p>'
     f'<div class="cap-badges"><span class="cap-badge"><i class="cap-dot" style="background:#34d399"></i>GW{gw}</span>'
-    f'<span class="cap-badge"><i class="cap-dot" style="background:#60a5fa"></i>xP: {have}/674</span></div></div>',
+    f'<span class="cap-badge"><i class="cap-dot" style="background:#60a5fa"></i>xP: {have}/{len(xp)}</span></div></div>',
     unsafe_allow_html=True)
 
 # ---------- Капитаны ----------
@@ -186,7 +186,7 @@ else:
                 styles.loc[idx, "Поз"] = f"color:{POS_COLOR.get(v, '#cbb8dd')};font-weight:800"
         return styles
 
-    st.dataframe(show.style.apply(style_diff, axis=None), use_container_width=True, height=420)
+    st.dataframe(show.style.apply(style_diff, axis=None), width='stretch', height=420)
     st.download_button("⬇ Скачать CSV (отфильтровано)", data=diff_df.to_csv(index=False).encode("utf-8-sig"),
                        file_name=f"differentials_gw{gw}.csv", mime="text/csv")
 

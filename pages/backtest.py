@@ -619,15 +619,15 @@ def render_data(summary, df, demo=False):
         c1, c2 = st.columns(2)
         if HAS_PLOTLY:
             with c1:
-                st.plotly_chart(line_fig(df_dyn, [("MAE own", "OWN", OWN), ("MAE SQ", "SQ", SQ)], "MAE, мин"), use_container_width=True, config={"displayModeBar": False})
+                st.plotly_chart(line_fig(df_dyn, [("MAE own", "OWN", OWN), ("MAE SQ", "SQ", SQ)], "MAE, мин"), width='stretch', config={"displayModeBar": False})
             with c2:
-                st.plotly_chart(line_fig(df_dyn, [("Brier own", "OWN", OWN), ("Brier SQ", "SQ", SQ)], "Brier"), use_container_width=True, config={"displayModeBar": False})
+                st.plotly_chart(line_fig(df_dyn, [("Brier own", "OWN", OWN), ("Brier SQ", "SQ", SQ)], "Brier"), width='stretch', config={"displayModeBar": False})
         else:
             with c1:
                 st.line_chart(df_dyn.set_index("GW")[["MAE own", "MAE SQ"]])
             with c2:
                 st.line_chart(df_dyn.set_index("GW")[["Brier own", "Brier SQ"]])
-        st.dataframe(df_dyn.style.apply(style_dyn, axis=None).format({"MAE own": "{:.1f}", "MAE SQ": "{:.1f}", "Brier own": "{:.3f}", "Brier SQ": "{:.3f}", "xP MAE own": "{:.2f}", "xP MAE SQ": "{:.2f}"}, na_rep="—"), use_container_width=True, hide_index=True)
+        st.dataframe(df_dyn.style.apply(style_dyn, axis=None).format({"MAE own": "{:.1f}", "MAE SQ": "{:.1f}", "Brier own": "{:.3f}", "Brier SQ": "{:.3f}", "xP MAE own": "{:.2f}", "xP MAE SQ": "{:.2f}"}, na_rep="—"), width='stretch', hide_index=True)
 
     if df.empty:
         st.info("Строк по игрокам пока нет.")
@@ -656,11 +656,11 @@ def render_data(summary, df, demo=False):
     c1, c2 = st.columns(2)
     if HAS_PLOTLY:
         with c1:
-            st.plotly_chart(scatter_fig(d), use_container_width=True, config={"displayModeBar": False})
+            st.plotly_chart(scatter_fig(d), width='stretch', config={"displayModeBar": False})
         with c2:
             bf = bars_fig(agg)
             if bf is not None:
-                st.plotly_chart(bf, use_container_width=True, config={"displayModeBar": False})
+                st.plotly_chart(bf, width='stretch', config={"displayModeBar": False})
             else:
                 st.info("Нет сегментов по позициям.")
     else:
@@ -683,7 +683,7 @@ def render_data(summary, df, demo=False):
             show[col] = show[col].round(1)
         show["P старта OWN"] = show["P старта OWN"].round(2)
         show = show.fillna("—")
-        st.dataframe(show.style.apply(style_table, axis=None), use_container_width=True, height=460)
+        st.dataframe(show.style.apply(style_table, axis=None), width='stretch', height=460)
         st.caption(f"Показано **{len(show)}** из **{total}** · GW{gw} · сортировка: {sort}")
         b1, b2 = st.columns(2)
         with b1:
@@ -715,7 +715,7 @@ def render_data(summary, df, demo=False):
             b = block.get(key, {}) or {}
             rows.append({"Метрика": label, "Модель": "OWN" if key == "own" else "SQ",
                          "n": b.get("n", 0), "Значение": fmt(b.get(met), nd)})
-        st.dataframe(pd.DataFrame(rows).set_index("Метрика"), use_container_width=True)
+        st.dataframe(pd.DataFrame(rows).set_index("Метрика"), width='stretch')
 
     if demo:
         with st.expander("📅 Когда появятся реальные цифры"):

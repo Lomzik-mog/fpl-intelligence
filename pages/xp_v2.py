@@ -84,15 +84,20 @@ if err:
     st.stop()
 
 have = int(df["xP"].notna().sum())
+have_minutes = int(df["minutes_sq"].notna().sum()) if "minutes_sq" in df.columns else 0
 st.markdown(
     '<div class="xp-hero"><div class="xp-over">FPL INTELLIGENCE · EXPECTED POINTS v2</div>'
     '<h1 class="xp-h1">Кто наберёт очки: <em>прогноз на тур</em></h1>'
     '<p class="xp-sub">Голы и ассисты — MarkStats per-90 × минуты Sideline Quant. Сухие матчи — Пуассон из командных xG/xGA. Сейвы и карточки — FPL. Бонус и defcon — Sideline Quant. Каждый компонент виден отдельно.</p>'
     f'<div class="xp-badges"><span class="xp-badge"><i class="xp-dot" style="background:#34d399"></i>GW{gw} · предматчевый снимок</span>'
-    f'<span class="xp-badge"><i class="xp-dot" style="background:#60a5fa"></i>минуты: SQ 674/674</span>'
-    f'<span class="xp-badge"><i class="xp-dot" style="background:#fbbf24"></i>xP: {have}/674 (лимит MarkStats)</span></div></div>',
+    f'<span class="xp-badge"><i class="xp-dot" style="background:#60a5fa"></i>минуты: SQ {have_minutes}/{len(df)}</span>'
+    f'<span class="xp-badge"><i class="xp-dot" style="background:#fbbf24"></i>xP: {have}/{len(df)}</span></div></div>',
     unsafe_allow_html=True)
-st.markdown('<div class="xp-note">⚠️ У 429 игроков нет продвинутой статистики MarkStats — их xP = пусто, а не ноль. Это честно: модель не выдумывает очки для тех, о ком нет данных.</div>', unsafe_allow_html=True)
+missing = len(df) - have
+if missing:
+    st.markdown(
+        f'<div class="xp-note">⚠️ У {missing} игроков нет продвинутой статистики MarkStats — их xP = пусто, а не ноль. Это честно: модель не выдумывает очки для тех, о ком нет данных.</div>',
+        unsafe_allow_html=True)
 
 ranked = df.dropna(subset=["xP"]).sort_values("xP", ascending=False)
 
@@ -123,9 +128,9 @@ if HAS_PLOTLY:
                       legend=dict(orientation="h", y=1.12, x=0),
                       yaxis=dict(gridcolor="rgba(255,255,255,0.06)", title="очки"),
                       xaxis=dict(gridcolor="rgba(0,0,0,0)"))
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig, width='stretch', config={"displayModeBar": False})
 else:
-    st.dataframe(top[["web_name"] + [k for k, _, _ in COMP] + ["xP"]], use_container_width=True)
+    st.dataframe(top[["web_name"] + [k for k, _, _ in COMP] + ["xP"]], width='stretch')
 
 # ---------- Фильтры ----------
 st.sidebar.markdown("### 🎛 Фильтры рейтинга")
@@ -180,7 +185,7 @@ def style_xp(s):
     return styles
 
 
-st.dataframe(show.style.apply(style_xp, axis=None), use_container_width=True, height=520)
+st.dataframe(show.style.apply(style_xp, axis=None), width='stretch', height=520)
 st.download_button("⬇ Скачать CSV (отфильтровано)", data=d.to_csv(index=False).encode("utf-8-sig"),
                    file_name=f"xp_v2_gw{gw}.csv", mime="text/csv")
 
@@ -212,10 +217,10 @@ with c2:
                          font=dict(family="Manrope, Segoe UI, sans-serif", color="#cbb8dd", size=12),
                          height=300, margin=dict(l=8, r=8, t=20, b=8),
                          yaxis=dict(gridcolor="rgba(255,255,255,0.06)"))
-        st.plotly_chart(wf, use_container_width=True, config={"displayModeBar": False})
+        st.plotly_chart(wf, width='stretch', config={"displayModeBar": False})
     else:
         st.dataframe(pd.DataFrame({"Компонент": [l for _, l, _ in COMP],
-                                   "Очки": [row[k] for k, _, _ in COMP]}), use_container_width=True)
+                                   "Очки": [row[k] for k, _, _ in COMP]}), width='stretch')
 
 with st.expander("📐 Допущения модели (явные, проверяются бэктестом)"):
     st.markdown("- **A1**: xG/xGA MarkStats — ставки за 90 минут\n- **A2**: в DGW минуты SQ делятся поровну между матчами\n- **A3**: home/away-факторы 1.10/0.95\n- **A4**: сейвы и карточки — сезонные per-90 из FPL\n- **A5**: пенальтисты не учитываются (нет данных)\n- Бонусные очки (BPS) пока не моделируются — xP слегка занижен у топ-перформеров")
