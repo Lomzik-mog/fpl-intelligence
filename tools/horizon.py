@@ -20,8 +20,14 @@ from pathlib import Path
 
 import pandas as pd
 
-import teams
-import xp_model as xm
+# Модули живут в tools/ и импортируются как из скриптов (sys.path=tools),
+# так и из дашборда (from tools import ...). Оба варианта должны работать.
+try:
+    import teams
+    import xp_model as xm
+except ImportError:  # импорт из пакета tools
+    from . import teams
+    from . import xp_model as xm
 
 # Что именно мы предполагаем. Показывается пользователю рядом с цифрами.
 ASSUMPTIONS = [

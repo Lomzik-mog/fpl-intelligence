@@ -11,8 +11,13 @@ from __future__ import annotations
 
 import pandas as pd
 
-import personal_config
-import squad as squad_mod
+# Импорт работает и из скриптов (sys.path=tools), и из дашборда.
+try:
+    import personal_config
+    import squad as squad_mod
+except ImportError:  # импорт из пакета tools
+    from . import personal_config
+    from . import squad as squad_mod
 
 
 def build_candidates(
