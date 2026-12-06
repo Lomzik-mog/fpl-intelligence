@@ -730,6 +730,12 @@ TEAM_SHORT = {
 out_sorted["team_short"] = out_sorted["team_name"].map(
     lambda name: TEAM_SHORT.get(name, str(name)[:3].upper())
 )
+# Вкладка команды мержит picks с merged, а не с out_sorted, поэтому колонка
+# нужна в обоих: иначе KeyError 'team_short' при сборке таблицы состава.
+if "team_short" not in merged.columns:
+    merged["team_short"] = merged["team_name"].map(
+        lambda name: TEAM_SHORT.get(name, str(name)[:3].upper())
+    )
 
 
 tab_stats, tab_fc, tab_team = st.tabs([
