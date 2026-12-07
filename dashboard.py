@@ -738,6 +738,120 @@ if "team_short" not in merged.columns:
     )
 
 
+def _render_summary():
+    """Сводка над вкладками: что делать в первую очередь.
+
+    Всё остальное в дашборде — детали по отдельным вопросам. Этот блок
+    собирает из них решение, чтобы не приходилось читать девять разделов
+    вкладки «План» и складывать выводы самому.
+    """
+    import sys as _sys
+    if str(ROOT) not in _sys.path:
+        _sys.path.insert(0, str(ROOT))
+    from tools import horizon as _hz
+    from tools import squad as _sq
+    from tools import weaknesses as _wk
+    from tools import replacements as _rp
+    from tools import personal_config as _pc
+    from tools import captain as _cp
+    from tools import fixture_calendar as _fc
+    from tools import summary as _sum
+
+    _xp_file = DATA_DIR / "xp" / f"gw{next_gw:02d}.csv"
+    if not _xp_file.exists():
+        st.info("Сводка появится, когда будет расчёт xP на этот тур.")
+        return
+
+    try:
+        _xdf = pd.read_csv(_xp_file, encoding="utf-8-sig")
+        _cfg = _pc.load_config(ROOT / "config" / "personal.json")
+        _hg = int(_cfg.get("horizon_gws") or 5)
+
+        _asof = None
+        _lp = DATA_DIR / "xp" / f"gw{next_gw:02d}.lambda.json"
+        if _lp.exists():
+            try:
+                _lj = json.loads(_lp.read_text(encoding="utf-8-sig"))
+                if _lj.get("lam_source") == "matches_as_of_deadline":
+                    _asof = _lj.get("lam_as_of")
+            except (OSError, ValueError):
+                _asof = None
+
+        _pg, _sm, _ = _hz.build_horizon(
+            DATA_DIR, _xdf, next_gw, _hg, as_of_utc=_asof
+        )
+        if _pg.empty:
+            st.info("Сводка недоступна: нет календаря или ставок.")
+            return
+
+        _st = _sq.build_squad(DATA_DIR, _xdf)
+        if _st.get("error"):
+            st.info(f"Сводка недоступна: {_st['error']}")
+            return
+
+        _fnd = _wk.diagnose(_st, _sm, _pg)
+        _cnd = _rp.build_candidates(_st, _sm, _cfg)
+        _plan, _ = _rp.plan_transfers(_fnd, _st, _pg, _cnd, _cfg)
+        _cap, _ = _cp.build_captain_plan(
+            _st, _pg, _hg, _cfg, ceilings=_cp.load_ceilings(DATA_DIR)
+        )
+        _sl, _ = _fc.find_slumps(_st, _pg, _hg)
+
+        _res = _sum.build_summary(
+            _st, _sm, _pg,
+            findings=_fnd, plan=_plan, captain_plan=_cap, slumps=_sl,
+            horizon_gws=_hg,
+        )
+    except Exception as _exc:  # сводка не должна ронять дашборд
+        st.info(f"Сводку собрать не удалось: {_exc}")
+        return
+
+    st.subheader("Что делать в первую очередь")
+    if _res["has_action"]:
+        st.warning(_res["headline"])
+    else:
+        st.success(_res["headline"])
+
+    _icon = {"действие": "✅", "внимание": "⚠️", "фон": "·"}
+    # У разных пунктов «число» означает разное: у расстановки и замены это
+    # выигрыш в очках, у капитана — его xP, у провала — потеря. Один общий
+    # заголовок заставлял бы читать плюс там, где на самом деле минус,
+    # поэтому единица измерения пишется прямо в значении.
+    _rows = []
+    for _it in _res["items"]:
+        _val = _it.get("value")
+        if not isinstance(_val, (int, float)):
+            _shown = "—"
+        elif _it["kind"] == "slump":
+            _shown = f"−{abs(_val):.2f} xP"
+        elif _it["kind"] == "captain":
+            _shown = f"{_val:.2f} xP"
+        elif _it["kind"] == "lineup":
+            _shown = f"+{_val:.2f} xP за тур"
+        else:
+            _shown = f"{_val:+.2f} xP за тур"
+        _rows.append({
+            "": _icon.get(_it["severity"], "·"),
+            "Пункт": _it["title"],
+            "Почему": _it["detail"],
+            "Что даёт": _shown,
+        })
+    if _rows:
+        st.dataframe(
+            pd.DataFrame(_rows), width="stretch", hide_index=True
+        )
+    st.caption(
+        "✅ — сделать до дедлайна · ⚠️ — посмотреть, но не обязательно · "
+        "· — фон. Подробности — во вкладке «План на 5 туров»."
+    )
+
+
+try:
+    _render_summary()
+except Exception as _summary_exc:
+    st.info(f"Сводка недоступна: {_summary_exc}")
+
+
 tab_stats, tab_fc, tab_plan, tab_team = st.tabs([
     "📊 Статистика",
     "🔮 Прогноз",
