@@ -9,6 +9,148 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
+st.markdown("""
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+    
+    .ms-table-container {
+        overflow-x: auto;
+        overflow-y: auto;
+        max-height: 70vh;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        background: white;
+    }
+    .ms-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        font-family: 'Inter', sans-serif !important;
+    }
+    .ms-table th {
+        background: #F8FAFC;
+        padding: 12px 12px;
+        text-align: left;
+        font-weight: 600;
+        color: #475569;
+        border-bottom: 2px solid #E2E8F0;
+        border-right: 1px solid #E2E8F0;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        white-space: nowrap;
+        min-width: 80px;
+    }
+    .ms-table th:last-child {
+        border-right: none;
+    }
+    .ms-table th.sticky-col {
+        position: sticky;
+        left: 0;
+        z-index: 15;
+        background: #F8FAFC;
+        min-width: 100px;
+    }
+    .ms-table th.sticky-col-2 {
+        position: sticky;
+        left: 100px;
+        z-index: 15;
+        background: #F8FAFC;
+        min-width: 120px;
+    }
+    .ms-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #F1F5F9;
+        border-right: 1px solid #F1F5F9;
+        color: #0F172A;
+        font-family: 'Inter', sans-serif !important;
+    }
+    .ms-table td:last-child {
+        border-right: none;
+    }
+    .ms-table td.sticky-col {
+        position: sticky;
+        left: 0;
+        background: white;
+        z-index: 5;
+        font-weight: 600;
+    }
+    .ms-table td.sticky-col-2 {
+        position: sticky;
+        left: 100px;
+        background: white;
+        z-index: 5;
+    }
+    .ms-table tr {
+        position: relative;
+        transition: background-color 0.15s ease;
+    }
+    .ms-table tr:hover {
+        background-color: #F1F5F9;
+    }
+    .ms-table tr:hover td.sticky-col,
+    .ms-table tr:hover td.sticky-col-2 {
+        background-color: #F1F5F9;
+    }
+    .ms-table tr::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: #1E3A8A;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+    }
+    .ms-table tr:hover::before {
+        opacity: 1;
+    }
+    .ms-table td.mono {
+        font-family: 'JetBrains Mono', monospace !important;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+    .ms-table td.spark-cell {
+        text-align: right;
+    }
+    .ms-table th { cursor: pointer; user-select: none; }
+    .ms-table th:hover { color: #0F172A; transition: color 0.15s ease; }
+    .sort-icon { color: #94A3B8; font-size: 10px; }
+    .spark-bar {
+        height: 3px;
+        background: #10B981;
+        border-radius: 2px;
+        margin-top: 4px;
+    }
+    /* Ширина колонок */
+    .ms-table th:nth-child(1), .ms-table td:nth-child(1) { min-width: 100px; width: 100px; }
+    .ms-table th:nth-child(2), .ms-table td:nth-child(2) { min-width: 120px; width: 120px; }
+    .ms-table th:nth-child(3), .ms-table td:nth-child(3) { min-width: 50px; width: 50px; }
+    .ms-table th:nth-child(4), .ms-table td:nth-child(4) { min-width: 70px; width: 70px; }
+    .ms-table th:nth-child(5), .ms-table td:nth-child(5) { min-width: 140px; width: 140px; }
+    .ms-table th:nth-child(6), .ms-table td:nth-child(6) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(7), .ms-table td:nth-child(7) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(8), .ms-table td:nth-child(8) { min-width: 100px; width: 100px; }
+    .ms-table th:nth-child(9), .ms-table td:nth-child(9) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(10), .ms-table td:nth-child(10) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(11), .ms-table td:nth-child(11) { min-width: 60px; width: 60px; }
+    .ms-table th:nth-child(12), .ms-table td:nth-child(12) { min-width: 70px; width: 70px; }
+    .ms-table th:nth-child(13), .ms-table td:nth-child(13) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(14), .ms-table td:nth-child(14) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(15), .ms-table td:nth-child(15) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(16), .ms-table td:nth-child(16) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(17), .ms-table td:nth-child(17) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(18), .ms-table td:nth-child(18) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(19), .ms-table td:nth-child(19) { min-width: 180px; width: 180px; }
+
+
+</style>
+""", unsafe_allow_html=True)
+
+
 from tools.minutes_model import build_minutes_projection
 from tools.sideline_quant import load_snapshot_with_fallback
 from tools.minutes_comparison import (
@@ -16,12 +158,8 @@ from tools.minutes_comparison import (
     build_minutes_comparison,
     summarize_minutes_comparison,
 )
-from ui import theme as ui_theme
 
-# Токены темы и общий CSS. Шрифты подключаются в .streamlit/config.toml,
-# а цвета — через CSS-переменные, поэтому hex-кодов здесь больше нет.
 st.set_page_config(page_title="FPL Intelligence", layout="wide")
-st.markdown(ui_theme.build_css(), unsafe_allow_html=True)
 st.title("🏆 FPL Intelligence Dashboard — v0.9.0")
 
 ROOT = Path(__file__).resolve().parent
@@ -635,14 +773,147 @@ with tab_stats:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").fillna(0).astype(int)
     for column in ["6+ points", "10+ points"]:
         df_display[column] = (pd.to_numeric(df_display[column], errors="coerce") * 100.0).round(1)
-    st.subheader(f"📊 Игроки на GW {next_gw}")
+    st.markdown(f"<h2 style='margin-bottom: 16px;'>📊 Игроки на GW {next_gw}</h2>", unsafe_allow_html=True)
                 
     # HTML-таблица с MarkStats-стилем
     import json
     df_json = df_display.to_json(orient='records', force_ascii=False)
     
-    # CSS таблицы живёт в ui/theme.py: раньше он был продублирован здесь.
-    html_code = ui_theme.table_css() + """
+    MS_CSS = """
+    <style>
+
+    .ms-table-container {
+        overflow-x: auto;
+        overflow-y: auto;
+        max-height: 70vh;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        background: white;
+    }
+    .ms-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        font-family: 'Inter', sans-serif !important;
+    }
+    .ms-table th {
+        background: #F8FAFC;
+        padding: 12px 12px;
+        text-align: left;
+        font-weight: 600;
+        color: #475569;
+        border-bottom: 2px solid #E2E8F0;
+        border-right: 1px solid #E2E8F0;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        white-space: nowrap;
+        min-width: 80px;
+    }
+    .ms-table th:last-child {
+        border-right: none;
+    }
+    .ms-table th.sticky-col {
+        position: sticky;
+        left: 0;
+        z-index: 15;
+        background: #F8FAFC;
+        min-width: 100px;
+    }
+    .ms-table th.sticky-col-2 {
+        position: sticky;
+        left: 100px;
+        z-index: 15;
+        background: #F8FAFC;
+        min-width: 120px;
+    }
+    .ms-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #F1F5F9;
+        border-right: 1px solid #F1F5F9;
+        color: #0F172A;
+        font-family: 'Inter', sans-serif !important;
+    }
+    .ms-table td:last-child {
+        border-right: none;
+    }
+    .ms-table td.sticky-col {
+        position: sticky;
+        left: 0;
+        background: white;
+        z-index: 5;
+        font-weight: 600;
+    }
+    .ms-table td.sticky-col-2 {
+        position: sticky;
+        left: 100px;
+        background: white;
+        z-index: 5;
+    }
+    .ms-table tr {
+        position: relative;
+        transition: background-color 0.15s ease;
+    }
+    .ms-table tr:hover {
+        background-color: #F1F5F9;
+    }
+    .ms-table tr:hover td.sticky-col,
+    .ms-table tr:hover td.sticky-col-2 {
+        background-color: #F1F5F9;
+    }
+    .ms-table tr::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: #1E3A8A;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+    }
+    .ms-table tr:hover::before {
+        opacity: 1;
+    }
+    .ms-table td.mono {
+        font-family: 'JetBrains Mono', monospace !important;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+    .ms-table td.spark-cell {
+        text-align: right;
+    }
+    .spark-bar {
+        height: 3px;
+        background: #10B981;
+        border-radius: 2px;
+        margin-top: 4px;
+    }
+    /* Ширина колонок */
+    .ms-table th:nth-child(1), .ms-table td:nth-child(1) { min-width: 100px; width: 100px; }
+    .ms-table th:nth-child(2), .ms-table td:nth-child(2) { min-width: 120px; width: 120px; }
+    .ms-table th:nth-child(3), .ms-table td:nth-child(3) { min-width: 50px; width: 50px; }
+    .ms-table th:nth-child(4), .ms-table td:nth-child(4) { min-width: 70px; width: 70px; }
+    .ms-table th:nth-child(5), .ms-table td:nth-child(5) { min-width: 140px; width: 140px; }
+    .ms-table th:nth-child(6), .ms-table td:nth-child(6) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(7), .ms-table td:nth-child(7) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(8), .ms-table td:nth-child(8) { min-width: 100px; width: 100px; }
+    .ms-table th:nth-child(9), .ms-table td:nth-child(9) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(10), .ms-table td:nth-child(10) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(11), .ms-table td:nth-child(11) { min-width: 60px; width: 60px; }
+    .ms-table th:nth-child(12), .ms-table td:nth-child(12) { min-width: 70px; width: 70px; }
+    .ms-table th:nth-child(13), .ms-table td:nth-child(13) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(14), .ms-table td:nth-child(14) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(15), .ms-table td:nth-child(15) { min-width: 90px; width: 90px; }
+    .ms-table th:nth-child(16), .ms-table td:nth-child(16) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(17), .ms-table td:nth-child(17) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(18), .ms-table td:nth-child(18) { min-width: 80px; width: 80px; }
+    .ms-table th:nth-child(19), .ms-table td:nth-child(19) { min-width: 180px; width: 180px; }
+
+
+    </style>
+"""
+    html_code = MS_CSS + """
     <div class="ms-table-container">
     <table class="ms-table">
     <thead>
@@ -695,20 +966,29 @@ with tab_stats:
                 try:
                     num_val = float(val) if val != "—" else 0
                     pct = min(100, max(6, (num_val / max_val) * 100))
-                    # Сложность считается по абсолютной шкале 1–5 (меньше = лучше),
-                    # остальные полоски — относительно своего максимума из MAX_VALS.
-                    # Цвет выбирает ui_theme, класс ставится на .spark-bar.
+                    # Цветовая логика: для сложности - инвертированная (меньше = лучше)
                     if col in ["Сложн. 1 GW", "Сложн. 5 GW"]:
-                        level = ui_theme.spark_class_for(num_val, higher_is_better=False)
+                        if num_val <= 2.0:
+                            bar_color = "#10B981"  # зелёный (хорошо)
+                        elif num_val <= 3.0:
+                            bar_color = "#F59E0B"  # жёлтый (средне)
+                        else:
+                            bar_color = "#EF4444"  # красный (плохо)
                     else:
-                        level = ui_theme.spark_class_for(
-                            num_val / max_val * 3.0, higher_is_better=True
-                        )
+                        # Для остальных: больше = лучше
+                        if num_val >= max_val * 0.7:
+                            bar_color = "#059669"  # тёмно-зелёный (очень хорошо)
+                        elif num_val >= max_val * 0.4:
+                            bar_color = "#10B981"  # зелёный (хорошо)
+                        elif num_val >= max_val * 0.2:
+                            bar_color = "#F59E0B"  # жёлтый (средне)
+                        else:
+                            bar_color = "#EF4444"  # красный (плохо)
                     # Для Сложн. 5 GW добавляем data-calendar
                     calendar_attr = ""
                     if col == "Сложн. 5 GW" and row_idx < len(opponents_data):
                         calendar_attr = f' data-calendar="{opponents_data[row_idx]}" style="cursor: pointer;"'
-                    html_code += f'<td class="{sticky_class} {mono_class} {spark_class}" data-value="{num_val}"{calendar_attr}>{val}<div class="spark-bar {level}" style="width: {pct}%"></div></td>\n'
+                    html_code += f'<td class="{sticky_class} {mono_class} {spark_class}" data-value="{num_val}"{calendar_attr}>{val}<div class="spark-bar" style="width: {pct}%; background: {bar_color}"></div></td>\n'
                 except (ValueError, TypeError):
                     html_code += f'<td class="{sticky_class} {mono_class}" data-value="0">{val}</td>\n'
             else:
@@ -753,12 +1033,12 @@ document.querySelectorAll('.ms-table th').forEach(function(th) {
 </script>
 
 <!-- Popup для календаря -->
-<div id="calendar-popup" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--fpl-surface); border: 1px solid var(--fpl-border); border-radius: var(--fpl-radius); padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; max-width: 400px; font-family: var(--fpl-font);">
+<div id="calendar-popup" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; max-width: 400px;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <strong style="font-size: 14px; color: var(--fpl-text);">Календарь 5 GW</strong>
-        <button id="calendar-close-btn" style="background: none; border: none; font-size: 20px; cursor: pointer; color: var(--fpl-text-muted); line-height: 1;">&times;</button>
+        <strong style="font-size: 14px; color: #0F172A;">Календарь 5 GW</strong>
+        <button id="calendar-close-btn" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #64748B; line-height: 1;">&times;</button>
     </div>
-    <div id="calendar-content" style="font-size: 13px; line-height: 1.8; color: var(--fpl-text-muted);"></div>
+    <div id="calendar-content" style="font-size: 13px; line-height: 1.8; color: #334155;"></div>
 </div>
 <div id="calendar-backdrop" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.3); z-index: 999; pointer-events: none;"></div>
 
@@ -810,13 +1090,13 @@ document.querySelectorAll('.ms-table th').forEach(function(th) {
     components.html(html_code, height=750)
     
     # Карта пояснений
-    st.markdown(ui_theme.note_css() + """
-    <div class="fpl-note">
-        <strong>Метрики MarkStats per-90:</strong>
-        <span>NPxG/90 — Non-Penalty xG на 90 минут</span>
-        <span>OPxA/90 — Open-Play xA на 90 минут</span>
-        <span>SPxA/90 — Set-Piece xA на 90 минут</span>
-        <span class="spaced faint">↕ — клик по заголовку для сортировки</span>
+    st.markdown("""
+    <div style="margin-top: 12px; padding: 12px 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 11px; color: #475569; line-height: 1.6;">
+        <strong style="color: #0F172A;">Метрики MarkStats per-90:</strong>
+        <span style="margin-left: 8px;">NPxG/90 — Non-Penalty xG на 90 минут</span>
+        <span style="margin-left: 8px;">OPxA/90 — Open-Play xA на 90 минут</span>
+        <span style="margin-left: 8px;">SPxA/90 — Set-Piece xA на 90 минут</span>
+        <span style="margin-left: 16px; color: #94A3B8;">↕ — клик по заголовку для сортировки</span>
     </div>
     """, unsafe_allow_html=True)
 
