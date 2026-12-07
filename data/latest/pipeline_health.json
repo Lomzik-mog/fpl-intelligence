@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at_utc": "2026-12-06T22:33:24Z",
+ "generated_at_utc": "2026-12-07T16:43:15Z",
  "ok": true,
  "problems": [],
  "checks": {
@@ -14,10 +14,10 @@
   "last_snapshot_age_hours": 0.0,
   "next_gw_snapshot": true,
   "next_gw_xp_file": true,
-  "next_gw_xp_fill_ratio": 0.9971,
+  "next_gw_xp_fill_ratio": 1.0,
   "sideline_quant_gw": 15,
-  "sideline_quant_age_hours": 18.96,
-  "sideline_quant_status": "unchanged",
+  "sideline_quant_age_hours": 13.12,
+  "sideline_quant_status": "updated",
   "ready_gws": [
    1,
    2,
@@ -31,15 +31,18 @@
    10,
    11,
    12,
-   13
+   13,
+   14
   ],
   "exam_gws": [
    12,
-   13
+   13,
+   14
   ],
   "examinable_gws": [
    12,
-   13
+   13,
+   14
   ],
   "exam_skipped_no_snapshot": [
    1,
