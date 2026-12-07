@@ -697,11 +697,111 @@ _c1, _c2 = st.sidebar.columns(2)
 cmin = _c1.number_input("Мин. цена (£ млн)", min_value=3.5, max_value=16.0, value=3.5, step=0.5)
 cmax = _c2.number_input("Макс. цена (£ млн)", min_value=4.0, max_value=16.0, value=16.0, step=0.5)
 
+# Фильтр по клубу. По умолчанию выбора нет — таблица показывает всех, как и
+# раньше; клуб сужает выдачу, когда нужно сравнить игроков одной команды
+# (например, при выборе замены с учётом лимита 3 из клуба).
+team_options = sorted(merged["team_name"].dropna().unique().tolist())
+team_filter = st.sidebar.multiselect(
+    "Команда",
+    team_options,
+    default=[],
+    placeholder="Все команды",
+    help="Пусто — все клубы. Выбранные клубы складываются через «или».",
+)
+
+# Диапазон GW. Живёт отдельно от сезонных колонок: данные за выбранные туры
+# считаются из архива FPL Live и кладутся в колонки с суффиксом _range, а
+# сезонные minutes/total_points остаются нетронутыми — на них завязаны
+# «|Δ| минут» и вкладка команды.
+_hist_dir = DATA_DIR / "history"
+
+
+def _live_gw_files(directory: Path) -> dict[int, Path]:
+    """Номер тура -> файл архива. Разбирает имя, а не порядок в каталоге."""
+    found = {}
+    if not directory.exists():
+        return found
+    for path in directory.glob("live_gw*.json"):
+        stem = path.stem
+        tail = stem[len("live_gw"):]
+        if tail.isdigit():
+            found[int(tail)] = path
+    return found
+
+
+_gw_files = _live_gw_files(_hist_dir)
+_available_gws = sorted(_gw_files)
+if _available_gws:
+    gw_lo, gw_hi = _available_gws[0], _available_gws[-1]
+    gw_range = st.sidebar.slider(
+        "Диапазон GW",
+        min_value=gw_lo,
+        max_value=gw_hi,
+        value=(gw_lo, gw_hi),
+        step=1,
+        help="Статистика за выбранные туры считается по архиву FPL Live.",
+    )
+else:
+    gw_range = None
+
+
+def _stats_over_range(files: dict[int, Path], lo: int, hi: int) -> pd.DataFrame:
+    """Суммы по игрокам за туры lo..hi.
+
+    Возвращает пустой DataFrame, если в диапазоне нет файлов, — вызывающий
+    код тогда не создаёт лишних колонок.
+    """
+    totals: dict[int, dict[str, float]] = {}
+    for gw in sorted(files):
+        if not (lo <= gw <= hi):
+            continue
+        payload = read_json(files[gw])
+        for element in payload.get("elements", []) or []:
+            pid = element.get("id")
+            if pid is None:
+                continue
+            stats = element.get("stats") or {}
+            acc = totals.setdefault(pid, {
+                "minutes": 0.0, "total_points": 0.0,
+                "goals_scored": 0.0, "assists": 0.0,
+            })
+            for key in acc:
+                acc[key] += float(stats.get(key) or 0.0)
+    if not totals:
+        return pd.DataFrame()
+    out_df = pd.DataFrame.from_dict(totals, orient="index")
+    out_df.index.name = "id"
+    return out_df.reset_index()
+
 
 out = merged[
     merged["position"].isin(pos_filter)
     & merged["price"].between(cmin, cmax)
 ].copy()
+if team_filter:
+    out = out[out["team_name"].isin(team_filter)].copy()
+
+# Статистика за диапазон кладётся рядом с сезонной, а не поверх неё.
+if gw_range is not None:
+    _range_stats = _stats_over_range(_gw_files, gw_range[0], gw_range[1])
+    if not _range_stats.empty:
+        _range_stats = _range_stats.rename(columns={
+            "minutes": "minutes_range",
+            "total_points": "points_range",
+            "goals_scored": "goals_range",
+            "assists": "assists_range",
+        })
+        out = out.merge(_range_stats, on="id", how="left")
+        for _col in ("minutes_range", "points_range", "goals_range", "assists_range"):
+            out[_col] = out[_col].fillna(0).astype(int)
+        # Сколько туров реально покрыто: подпись не должна врать, если в
+        # архиве не хватает файлов внутри выбранного окна.
+        _covered = [g for g in _available_gws if gw_range[0] <= g <= gw_range[1]]
+        st.sidebar.caption(
+            f"GW {gw_range[0]}–{gw_range[1]}: {len(_covered)} тур(ов) в архиве"
+        )
+    else:
+        st.sidebar.caption("В выбранном диапазоне нет архива туров.")
 
 sort_col = "sq_xP_gw"
 out_sorted = out.sort_values(sort_col, ascending=False, na_position="last")
@@ -877,6 +977,14 @@ with tab_stats:
         "6+ points", "10+ points",
         "NPxG/90", "OPxA/90", "SPxA/90",
     ]
+    # Если в сайдбаре выбран диапазон, рядом с сезонными цифрами появляются
+    # суммы именно за эти туры. Название колонки говорит, за что она.
+    if "minutes_range" in df_work.columns:
+        display_columns = display_columns + ["minutes_range", "points_range"]
+        headers = headers + [
+            f"Min. GW{gw_range[0]}–{gw_range[1]}",
+            f"Очки GW{gw_range[0]}–{gw_range[1]}",
+        ]
 
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
