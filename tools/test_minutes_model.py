@@ -126,3 +126,36 @@ class MinutesModelTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestRoleInPipeline(unittest.TestCase):
+    """Своя модель минут — не источник минут для прогноза очков.
+
+    Проверено на бэктесте GW12–13 (1349 строк):
+      минуты   — своя MAE 12.30, SQ 12.42; разница в пределах шума
+                 (бутстрэп 95% ДИ [-0.65, +0.36]), то есть не лучше и не хуже
+      очки     — своя MAE 1.208, SQ 1.039; SQ точнее значимо (t=-4.44),
+                 и смещение у неё почти нулевое (+0.014 против -0.269)
+    Поэтому минуты в прогноз очков берутся из SQ (колонка minutes_sq),
+    а этот модуль остаётся отдельным сравнением в интерфейсе.
+    """
+
+    def test_forecast_uses_sq_minutes(self):
+        """Таблица прогноза должна нести минуты из SQ, а не свои."""
+        import pandas as pd
+        from pathlib import Path
+
+        path = Path(__file__).resolve().parent.parent / "data" / "xp" / "gw15.csv"
+        if not path.exists():
+            self.skipTest("нет файла прогноза")
+        df = pd.read_csv(path, encoding="utf-8-sig")
+        self.assertIn("minutes_sq", df.columns)
+        self.assertNotIn("minutes_own", df.columns)
+
+    def test_module_is_not_imported_by_xp_model(self):
+        """Прогноз очков не должен зависеть от этого модуля."""
+        from pathlib import Path
+
+        src = (Path(__file__).resolve().parent / "xp_model.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("minutes_model", src)
