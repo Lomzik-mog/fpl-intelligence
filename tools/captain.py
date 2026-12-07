@@ -15,6 +15,72 @@ import pandas as pd
 CONFIDENT_GAP = 0.75
 CLOSE_GAP = 0.30
 
+# Потолок капитана: 90-й процентиль очков за тур из SQ. Капитан удваивает
+# результат, поэтому важен не только средний xP, но и верхняя граница:
+# игрок с ровными 5 очками и игрок с 4.5 среднего, но потолком 13 —
+# разные капитаны, особенно в турнире, где считается ранг, а не среднее.
+CEILING_WEIGHT = 0.25
+
+
+def load_ceilings(data):
+    """Потолок и разброс по игрокам из снимка Sideline Quant.
+
+    Возвращает {fpl_id: {'p90': ..., 'sigma': ..., 'p_ge_10': ...}}.
+    Пустой словарь, если снимка нет — тогда капитана выбираем только
+    по среднему xP, и это честно помечается.
+    """
+    import json
+    from pathlib import Path
+
+    path = Path(data) / "latest" / "sideline_quant.json"
+    if not path.exists():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for row in payload.get("rows", []):
+        pid = row.get("player_id")
+        if pid is None:
+            continue
+        out[int(pid)] = {
+            "p90": row.get("gw_p90"),
+            "sigma": row.get("gw_sigma"),
+            "p_ge_10": row.get("p_ge_10"),
+        }
+    return out
+
+
+def apply_ceilings(plan, ceilings):
+    """Добавляет потолок к каждому туру плана капитана.
+
+    Не меняет выбор — только показывает, насколько высок у выбранного
+    потолок и есть ли кто-то с более высоким. Капитан с низким потолком
+    в турнире на ранг хуже, даже если средний у него выше.
+    """
+    if not plan or not ceilings:
+        return plan
+    for p in plan:
+        cap = ceilings.get(p["captain_id"]) or {}
+        p["captain_p90"] = cap.get("p90")
+        p["captain_sigma"] = cap.get("sigma")
+        p["captain_p_ge_10"] = cap.get("p_ge_10")
+
+        # Есть ли в составе игрок с заметно большим потолком.
+        better = []
+        for alt in p["alternatives"]:
+            info = ceilings.get(alt.get("fpl_id")) or {}
+            alt_p90 = info.get("p90")
+            if alt_p90 is None:
+                # В alternatives может не быть fpl_id — ищем по имени.
+                continue
+            if (p["captain_p90"] is not None
+                    and alt_p90 > p["captain_p90"] + 1):
+                better.append((alt["web_name"], alt_p90))
+        p["higher_ceiling"] = better
+    return plan
+
 
 def _gap_label(gap):
     if gap >= CONFIDENT_GAP:
@@ -47,11 +113,15 @@ def _reason(row, alt):
 CAPTAIN_RISKY_POS = {"DEF", "GKP"}
 
 
-def build_captain_plan(squad_state, per_gw, horizon=None, config=None):
+def build_captain_plan(squad_state, per_gw, horizon=None, config=None,
+                       ceilings=None):
     """Капитан на каждый тур из доступных игроков.
 
     Учитываются только полевые игроки в составе: вратаря капитаном
     не ставят, а запасные не приносят очков вообще.
+
+    ceilings — потолки из load_ceilings(). Если переданы, план дополняется
+    потолком (p90) и предупреждением, когда у другого игрока он выше.
 
     Возвращает (план, пояснение):
       план — список dict по турам:
@@ -101,14 +171,18 @@ def build_captain_plan(squad_state, per_gw, horizon=None, config=None):
             "risky_position": risky_pos,
             "reason": _reason(best, second),
             "alternatives": [
-                {"web_name": r["web_name"], "xp": round(float(r["xp"]), 2),
-                 "pos": r.get("pos")}
+                {"fpl_id": r["fpl_id"], "web_name": r["web_name"],
+                 "xp": round(float(r["xp"]), 2), "pos": r.get("pos")}
                 for r in rows
             ],
         })
 
     if not plan:
         return [], "не удалось выбрать капитана ни на один тур"
+
+    # Потолок и разброс — если данные переданы.
+    if ceilings:
+        plan = apply_ceilings(plan, ceilings)
 
     # Пояснение: выгодно ли менять капитана от тура к туру.
     captains = [p["captain"] for p in plan]
@@ -130,6 +204,16 @@ def build_captain_plan(squad_state, per_gw, horizon=None, config=None):
                  + ", ".join(str(p["gw"]) for p in risky_pos)
                  + " модель ставит защитника или вратаря вперёд — "
                  "проверь вручную: у них ровный xP, но низкий потолок.")
+    # Потолок важнее среднего в турнире на ранг.
+    ceiling_notes = []
+    for p in plan:
+        if p.get("higher_ceiling"):
+            names = ", ".join(f"{n} ({v:.0f})" for n, v in p["higher_ceiling"])
+            ceiling_notes.append(f"GW{p['gw']} — {names}")
+    if ceiling_notes:
+        note += (" Потолок (p90) выше у других: "
+                 + "; ".join(ceiling_notes)
+                 + ". В турнире на ранг такой капитан может не окупиться.")
     return plan, note
 
 

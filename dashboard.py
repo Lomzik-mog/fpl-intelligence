@@ -1349,7 +1349,8 @@ with tab_plan:
                     # --- Капитан по турам ---
                     st.subheader("Капитан на каждый тур")
                     _cap_plan, _cap_note = _cap.build_captain_plan(
-                        _state, _per_gw, _hz_gws, _cfg
+                        _state, _per_gw, _hz_gws, _cfg,
+                        ceilings=_cap.load_ceilings(DATA_DIR),
                     )
                     if _cap_plan:
                         st.caption(_cap_note)
@@ -1359,6 +1360,9 @@ with tab_plan:
                                 "Тур": f"GW{_c['gw']}",
                                 "Капитан": _c["captain"],
                                 "xP": f"{_c['captain_xp']:.2f}",
+                                "Потолок": (f"{_c['captain_p90']:.0f}"
+                                            if _c.get("captain_p90")
+                                            else "—"),
                                 "Вице": _c["vice"] or "—",
                                 "xP вице": (f"{_c['vice_xp']:.2f}"
                                             if _c["vice_xp"] else "—"),

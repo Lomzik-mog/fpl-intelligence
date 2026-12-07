@@ -139,6 +139,61 @@ class TestRotationValue(unittest.TestCase):
         self.assertEqual(cap.captain_summary([]), {})
 
 
+class TestCeilings(unittest.TestCase):
+    """Капитан с высоким средним, но низким потолком — ловушка."""
+
+    def _data(self):
+        return pd.DataFrame([
+            _row(1, "Steady", 15, 5.4, pos="DEF"),
+            _row(2, "Spiky", 15, 4.8, pos="FWD"),
+        ])
+
+    def _ceilings(self):
+        return {
+            1: {"p90": 10.0, "sigma": 4.2, "p_ge_10": 0.12},
+            2: {"p90": 13.0, "sigma": 4.5, "p_ge_10": 0.15},
+        }
+
+    def test_ceiling_attached_to_plan(self):
+        plan, _ = cap.build_captain_plan(
+            _squad([1, 2]), self._data(), ceilings=self._ceilings()
+        )
+        self.assertEqual(plan[0]["captain"], "Steady")
+        self.assertEqual(plan[0]["captain_p90"], 10.0)
+
+    def test_higher_ceiling_flagged(self):
+        plan, note = cap.build_captain_plan(
+            _squad([1, 2]), self._data(), ceilings=self._ceilings()
+        )
+        self.assertTrue(plan[0]["higher_ceiling"])
+        self.assertIn("Spiky", note)
+        self.assertIn("потолок", note.lower())
+
+    def test_no_flag_when_ceiling_highest(self):
+        ceil = {
+            1: {"p90": 14.0, "sigma": 4.0, "p_ge_10": 0.2},
+            2: {"p90": 10.0, "sigma": 4.0, "p_ge_10": 0.1},
+        }
+        plan, _ = cap.build_captain_plan(
+            _squad([1, 2]), self._data(), ceilings=ceil
+        )
+        self.assertFalse(plan[0]["higher_ceiling"])
+
+    def test_no_ceilings_keeps_plan_working(self):
+        plan, _ = cap.build_captain_plan(_squad([1, 2]), self._data())
+        self.assertEqual(plan[0]["captain"], "Steady")
+        self.assertIsNone(plan[0].get("captain_p90"))
+
+    def test_missing_snapshot_returns_empty(self):
+        self.assertEqual(cap.load_ceilings("/nonexistent/path"), {})
+
+    def test_apply_ceilings_tolerates_unknown_player(self):
+        plan = [{"gw": 15, "captain": "X", "captain_id": 999,
+                 "alternatives": []}]
+        out = cap.apply_ceilings(plan, {1: {"p90": 5.0}})
+        self.assertIsNone(out[0]["captain_p90"])
+
+
 class TestReason(unittest.TestCase):
     def test_reason_mentions_home_and_opponent(self):
         per_gw = pd.DataFrame([
