@@ -22,15 +22,21 @@ def _squad_ids(squad_state):
 
 
 def candidates_for_gameweek(squad_state, per_gw, target_gw, out_id,
-                            horizon_end=None, limit=5):
+                            horizon_end=None, limit=5, same_position=True):
     """Кандидаты на замену под конкретный тур.
+
+    same_position=False ослабляет правило «менять только позиция
+    в позицию»: иногда лучший вариант на тур играет на другой позиции.
+    В этом случае состав проверяется на лимиты, иначе можно предложить
+    состав, который FPL не примет.
 
     Возвращает (список, пояснение). Каждый кандидат:
       fpl_id, web_name, team, pos,
       xp_target   — xP в провальном туре,
       xp_rest     — средний xP в остальных турах горизонта,
       score       — взвешенная оценка (провал важнее остатка),
-      xp_total    — сумма за горизонт
+      xp_total    — сумма за горизонт,
+      cross_pos   — меняем ли позицию
     """
     if per_gw is None or per_gw.empty:
         return [], "нет данных календаря"
@@ -46,9 +52,25 @@ def candidates_for_gameweek(squad_state, per_gw, target_gw, out_id,
     out_pos = out_row.iloc[0]["pos"]
     out_xp = float(out_row.iloc[0]["xp"] or 0.0)
 
-    pool = target[(target["pos"] == out_pos) & (~target["fpl_id"].isin(mine))]
+    # Какие позиции допустимы на месте уходящего.
+    allowed_pos = [out_pos]
+    if not same_position:
+        try:
+            import squad as _sq
+            extra = _sq.legal_positions_for(
+                squad_state.get("players") or [], out_id,
+                squad_state.get("rules"),
+            )
+            allowed_pos = sorted(set(allowed_pos) | set(extra))
+        except (ImportError, AttributeError, KeyError, TypeError):
+            allowed_pos = [out_pos]
+
+    pool = target[
+        (target["pos"].isin(allowed_pos)) & (~target["fpl_id"].isin(mine))
+    ]
     if pool.empty:
-        return [], f"нет доступных игроков на позицию {out_pos}"
+        return [], (f"нет доступных игроков на позиции "
+                    f"{', '.join(allowed_pos)}")
 
     # Остаток горизонта: туры после провального.
     gws = sorted(per_gw["gw"].unique())
@@ -60,7 +82,7 @@ def candidates_for_gameweek(squad_state, per_gw, target_gw, out_id,
     if rest_gws:
         rest = per_gw[
             (per_gw["gw"].isin(rest_gws))
-            & (per_gw["pos"] == out_pos)
+            & (per_gw["pos"].isin(allowed_pos))
             & (~per_gw["fpl_id"].isin(mine))
         ]
         rest_xp = rest.groupby("fpl_id")["xp"].mean()
@@ -81,6 +103,7 @@ def candidates_for_gameweek(squad_state, per_gw, target_gw, out_id,
             "score": round(score, 2),
             "xp_total": round(xp_t + xp_r * len(rest_gws), 2),
             "delta_target": round(xp_t - out_xp, 2),
+            "cross_pos": r["pos"] != out_pos,
         })
 
     rows.sort(key=lambda x: x["score"], reverse=True)
@@ -92,6 +115,8 @@ def candidates_for_gameweek(squad_state, per_gw, target_gw, out_id,
             f"лучший кандидат — {best[0]['web_name']} "
             f"с {best[0]['xp_target']:.2f}. Оценка учитывает и остаток "
             f"горизонта, чтобы не перенести проблему на следующие туры.")
+    if len(allowed_pos) > 1:
+        note += f" Допустимые позиции на замену: {', '.join(allowed_pos)}."
     return best, note
 
 

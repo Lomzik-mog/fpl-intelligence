@@ -283,3 +283,68 @@ def check_limits(players, rules=None):
             problems.append(f"из {club} {n} игроков, лимит {limit}")
 
     return problems
+
+
+def transfer_is_legal(players, out_id, in_pos, in_team, rules=None):
+    """Можно ли заменить игрока на игрока другой позиции.
+
+    Замена «позиция в позицию» легальна почти всегда, но менять
+    защитника на форварда нельзя, если это выводит состав за лимиты
+    (минимум 3 защитника, максимум 3 форварда). Без этой проверки
+    подсказка может предложить состав, который FPL не примет.
+
+    Возвращает (можно, причина_отказа).
+    """
+    rules = rules or DEFAULT_RULES
+    out_p = next((p for p in players if p["fpl_id"] == out_id), None)
+    if out_p is None:
+        return False, "уходящего игрока нет в составе"
+
+    after = []
+    for p in players:
+        if p["fpl_id"] == out_id:
+            after.append({**p, "pos": in_pos, "team": in_team})
+        else:
+            after.append(p)
+
+    by_pos = {}
+    for p in after:
+        by_pos[p["pos"]] = by_pos.get(p["pos"], 0) + 1
+
+    for pos, lo in POS_MIN.items():
+        if by_pos.get(pos, 0) < lo:
+            return False, (f"после замены {pos}: {by_pos.get(pos, 0)}, "
+                           f"минимум {lo}")
+        hi = POS_MAX[pos]
+        if by_pos.get(pos, 0) > hi:
+            return False, (f"после замены {pos}: {by_pos.get(pos, 0)}, "
+                           f"максимум {hi}")
+
+    limit = rules["team_limit"]
+    by_team = {}
+    for p in after:
+        by_team[p["team"]] = by_team.get(p["team"], 0) + 1
+    for club, n in by_team.items():
+        if n > limit:
+            return False, f"после замены из {club} {n} игроков, лимит {limit}"
+
+    return True, ""
+
+
+def legal_positions_for(players, out_id, rules=None):
+    """Какие позиции можно взять на место этого игрока.
+
+    Нужно, чтобы ослабить правило «менять только позиция в позицию»:
+    иногда лучший вариант на тур играет на другой позиции, и это
+    допустимо, если состав остаётся легальным.
+    """
+    rules = rules or DEFAULT_RULES
+    out_p = next((p for p in players if p["fpl_id"] == out_id), None)
+    if out_p is None:
+        return []
+    allowed = []
+    for pos in POS_BY_TYPE.values():
+        ok, _ = transfer_is_legal(players, out_id, pos, out_p["team"], rules)
+        if ok:
+            allowed.append(pos)
+    return allowed

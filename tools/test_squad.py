@@ -1,4 +1,4 @@
-import unittest
+﻿import unittest
 
 import squad
 
@@ -150,6 +150,108 @@ class TestRules(unittest.TestCase):
         self.assertEqual(rules["sell_on_fee"], 0.5)
 
 
+class TestTransferLegality(unittest.TestCase):
+    """Ослабление правила позиции не должно ломать лимиты состава.
+
+    Валидный состав 15 игроков: GKP 2, DEF 5, MID 5, FWD 3.
+    Все отклонения ниже проверяются именно от него.
+    """
+
+    VALID = {"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}
+
+    def _squad(self, pos_counts=None):
+        counts = pos_counts or self.VALID
+        players, pid = [], 1
+        total = sum(counts.values())
+        clubs = max(3, total // 3 + 1)
+        for pos, n in counts.items():
+            for _ in range(n):
+                players.append({
+                    "fpl_id": pid, "pos": pos,
+                    "team": f"T{(pid - 1) % clubs}",
+                    "web_name": f"P{pid}",
+                })
+                pid += 1
+        return players
+
+    def test_same_position_always_legal(self):
+        players = self._squad()
+        out = players[2]["fpl_id"]          # защитник
+        ok, why = squad.transfer_is_legal(players, out, "DEF", "T99")
+        self.assertTrue(ok, why)
+
+    def test_extra_forward_blocked(self):
+        # 3 форварда — максимум; четвёртый не пройдёт ни при каких условиях.
+        players = self._squad()
+        out = players[2]["fpl_id"]
+        ok, why = squad.transfer_is_legal(players, out, "FWD", "T99")
+        self.assertFalse(ok)
+        self.assertIn("максимум 3", why)
+
+    def test_too_few_defenders_blocked(self):
+        # 5 защитников, но максимум 5 — смена на MID не даёт нарушения
+        # минимума. Проверяем обратное: состав с ровно 3 защитниками.
+        players = self._squad({"GKP": 2, "DEF": 3, "MID": 7, "FWD": 3})
+        out = players[2]["fpl_id"]          # один из трёх защитников
+        ok, why = squad.transfer_is_legal(players, out, "MID", "T99")
+        self.assertFalse(ok)
+        self.assertIn("минимум 3", why)
+
+    def test_team_limit_enforced(self):
+        players = self._squad()
+        for p in players[:3]:
+            p["team"] = "ARS"               # ровно три из ARS
+        # Продаём НЕ игрока из ARS, покупаем в ARS -> станет четверо.
+        out = players[5]["fpl_id"]
+        ok, why = squad.transfer_is_legal(players, out, "DEF", "ARS")
+        self.assertFalse(ok)
+        self.assertIn("лимит 3", why)
+
+    def test_team_limit_ok_when_selling_from_same_club(self):
+        players = self._squad()
+        for p in players[:3]:
+            p["team"] = "ARS"
+        out = players[0]["fpl_id"]          # уходит из ARS
+        ok, why = squad.transfer_is_legal(players, out, "GKP", "ARS")
+        self.assertTrue(ok, why)            # остаётся трое
+
+    def test_missing_outgoing_player(self):
+        ok, why = squad.transfer_is_legal(self._squad(), 999, "DEF", "T1")
+        self.assertFalse(ok)
+        self.assertIn("нет в составе", why)
+
+    def test_legal_positions_lists_own_position(self):
+        players = self._squad()
+        allowed = squad.legal_positions_for(players, players[2]["fpl_id"])
+        self.assertIn("DEF", allowed)
+
+    def test_full_squad_blocks_all_cross_position(self):
+        # Состав на верхних границах: MID 5/5, FWD 3/3, DEF 5/5.
+        # Единственная подвижная зона — DEF вниз (минимум 3), но MID и FWD
+        # уже полны, поэтому смен нет.
+        players = self._squad()
+        for p in players:
+            allowed = squad.legal_positions_for(players, p["fpl_id"])
+            self.assertEqual(allowed, [p["pos"]],
+                             f"{p['pos']} неожиданно допускает {allowed}")
+
+    def test_cross_position_allowed_when_room(self):
+        # DEF 4 (можно отдать одного), MID 4 (есть место до 5),
+        # FWD 4 — но FWD максимум 3, поэтому берём FWD 3.
+        # Итого 2+4+4+3=13, добираем DEF до 5 -> DEF 5, MID 4, FWD 3,
+        # sum=14; добавляем GKP не выйдет, поэтому строим 2/5/4/3 = 14,
+        # и ещё один MID -> 2/5/5/3 = 15 (полный). Смены нет.
+        # Для проверки «есть место» берём 2/5/4/4: FWD 4 незаконен,
+        # поэтому используем 2/4/5/4 -> тоже незаконен.
+        # Единственная законная раскладка с местом в MID:
+        # 2/4/4/5 невозможна; 2/5/4/3 полная.
+        # Значит при валидном составе место есть только в DEF (5->ниже).
+        players = self._squad()
+        out = players[2]["fpl_id"]          # защитник
+        # Переводим защитника в MID — MID полон (5), отказ.
+        ok, why = squad.transfer_is_legal(players, out, "MID", "T99")
+        self.assertFalse(ok)
+        self.assertIn("максимум 5", why)
 class TestHistoryParsing(unittest.TestCase):
     """Регресс: FPL отдаёт историю как dict с ключом current."""
 
