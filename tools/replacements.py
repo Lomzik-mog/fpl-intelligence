@@ -101,9 +101,14 @@ def replacements_for(
         return [], f"нет легальных кандидатов на позицию {pos}"
 
     # Цена: у кандидатов её нет в horizon_summary, добавляем из bootstrap
-    # через squad-состояние, если оно передало таблицу цен.
-    prices = squad_state.get("_prices") or {}
-    pool["price"] = pool["fpl_id"].map(prices)
+    # через squad-состояние, если оно передало таблицу цен. Если цена уже
+    # есть в таблице кандидатов — не перезаписываем её пустотой.
+    if "price" in pool.columns:
+        from_state = pool["fpl_id"].map(squad_state.get("_prices") or {})
+        pool["price"] = pool["price"].fillna(from_state)
+    else:
+        prices = squad_state.get("_prices") or {}
+        pool["price"] = pool["fpl_id"].map(prices)
     pool = pool[pool["price"].notna()]
     if pool.empty:
         return [], "нет цен по кандидатам"
@@ -116,10 +121,17 @@ def replacements_for(
                     f"кандидатов не проходит")
 
     # Прирост xP на горизонт относительно уходящего.
+    # В составе игрока xp_horizon нет — он есть только в таблице горизонта.
+    # Раньше значение молча становилось нулём, и прирост завышался на всю
+    # величину xP уходящего.
     own_xp = own.get("xp_horizon")
+    if own_xp is None and not per_gw.empty:
+        # per_gw — построчные значения по турам, поэтому их надо СУММИРОВАТЬ.
+        gm = per_gw[per_gw["fpl_id"] == out_id]["xp"]
+        if not gm.empty:
+            own_xp = float(gm.sum())
     if own_xp is None:
-        hz = per_gw[per_gw["fpl_id"] == out_id]["xp"].sum() if not per_gw.empty else None
-        own_xp = hz or 0.0
+        return [], "неизвестен xP уходящего игрока — прирост не посчитать"
     pool["xp_horizon"] = pool["xp_horizon"].fillna(0.0)
     pool["delta"] = pool["xp_horizon"] - float(own_xp)
     pool = pool.sort_values("delta", ascending=False)
@@ -147,19 +159,29 @@ def replacements_for(
 
 
 def plan_transfers(findings, squad_state, per_gw, candidates, config=None):
-    """План трансферов с учётом числа свободных.
+    """План трансферов с учётом числа свободных и цены лишних.
 
     Слабые места ранжируются по важности, и на каждое предлагается замена,
-    пока хватает свободных трансферов. Остальное помечается как «на
-    следующий тур» — модель не предлагает больше, чем можно сделать.
+    пока хватает свободных трансферов. Дальше показываем, окупается ли
+    замена за штраф: FPL снимает 4 очка за каждую замену сверх свободных,
+    поэтому предлагать её имеет смысл только если прирост за тур
+    перекрывает штраф.
 
     Возвращает (план, пояснение):
-      план — список dict: finding, variants, note, within_fts, priority
+      план — список dict:
+        finding, variants, note, within_fts, priority,
+        delta_per_gw — прирост xP за один тур,
+        hit_cost     — штраф (0 если укладываемся в свободные),
+        net          — прирост за горизонт минус штраф,
+        worth_hit    — окупается ли штраф
     """
     cfg = config or personal_config.load_config()
     fts = squad_state.get("fts")
     if fts is None:
         fts = 1  # без данных исходим из одного трансфера
+
+    hit_cost = int(cfg.get("hit_cost") or 4)
+    horizon = max(1, int(cfg.get("horizon_gws") or 5))
 
     # Порядок: сначала критичные, потом важные, потом внимание.
     order = {"критично": 0, "важно": 1, "внимание": 2}
@@ -188,23 +210,45 @@ def plan_transfers(findings, squad_state, per_gw, candidates, config=None):
         elif len(fresh) < len(variants):
             note += f" (скрыто уже предложенных: {len(variants) - len(fresh)})"
 
+        within = i < fts
+        cost = 0 if within else hit_cost
+        best = fresh[0] if fresh else None
+        # Прирост за тур: штраф снимается один раз, а выгода копится.
+        delta_gw = (best["delta"] / horizon) if best else 0.0
+        net = (best["delta"] - cost) if best else 0.0
+
         plan.append({
             "finding": f,
             "variants": fresh,
             "note": note,
-            "within_fts": i < fts,
+            "within_fts": within,
             "priority": i + 1,
+            "delta_per_gw": round(delta_gw, 3),
+            "hit_cost": cost,
+            "net": round(net, 2),
+            "worth_hit": (not within) and net > 0,
         })
-        # Занимаем только лучший вариант: следующие пункты возьмут других.
-        if fresh and i < fts:
+        # Занимаем лучший вариант в любом случае: купить одного игрока
+        # дважды нельзя, поэтому остальные пункты обязаны искать других.
+        # Раньше это делалось только для свободных трансферов, и один
+        # кандидат предлагался на пять разных мест.
+        if fresh:
             taken.add(fresh[0]["fpl_id"])
 
     made = min(fts, len(unique))
     extra = len(unique) - made
+    worthwhile = [p for p in plan if p["worth_hit"]]
     if extra > 0:
         note = (f"Свободных трансферов {fts}: закрываем {made} "
-                f"самых важных мест, ещё {extra} — в следующие туры "
-                f"(или за -4 очка)")
+                f"самых важных мест, ещё {extra} — в следующие туры")
+        if worthwhile:
+            best_hit = worthwhile[0]
+            note += (f". Со штрафом -{hit_cost} окупается "
+                     f"{len(worthwhile)} из {extra} "
+                     f"(лучшая: {best_hit['finding']['player']}, "
+                     f"чистый прирост {best_hit['net']:+.2f})")
+        else:
+            note += f". Со штрафом -{hit_cost} не окупается ни одна"
     else:
         note = f"Свободных трансферов {fts}: хватает на все {len(unique)} мест"
     return plan, note

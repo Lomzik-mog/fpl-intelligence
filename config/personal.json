@@ -5,5 +5,6 @@
   ],
   "horizon_gws": 5,
   "replacement_candidates": 5,
-  "max_share_of_bank": 1.0
+  "max_share_of_bank": 1.0,
+  "hit_cost": 4
 }

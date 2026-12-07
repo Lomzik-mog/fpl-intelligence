@@ -1299,23 +1299,37 @@ with tab_plan:
                     for _p in _plan:
                         _fd = _p["finding"]
                         _best = _p["variants"][0] if _p["variants"] else None
+                        if _p["within_fts"]:
+                            _verdict = "свободный"
+                        elif _p["worth_hit"]:
+                            _verdict = "окупает −4"
+                        else:
+                            _verdict = "не окупает −4"
                         _plan_rows.append({
-                            "": "✅" if _p["within_fts"] else "⏸",
+                            "": "✅" if _p["within_fts"] else (
+                                "💰" if _p["worth_hit"] else "⏸"
+                            ),
                             "#": _p["priority"],
                             "Продать": _fd["player"],
                             "Причина": _fd["kind"],
                             "Купить": _best["web_name"] if _best else "—",
                             "Цена": f"{_best['price']:.1f}m" if _best else "—",
-                            "Прирост xP": (f"{_best['delta']:+.2f}"
-                                           if _best else "—"),
+                            "xP за тур": (f"{_p['delta_per_gw']:+.2f}"
+                                          if _best else "—"),
+                            "Штраф": (f"−{_p['hit_cost']}"
+                                      if _p["hit_cost"] else "0"),
+                            "Чистыми": (f"{_p['net']:+.2f}"
+                                        if _best else "—"),
+                            "Вердикт": _verdict,
                         })
                     st.dataframe(
                         pd.DataFrame(_plan_rows), width="stretch",
                         hide_index=True,
                     )
                     st.caption(
-                        "✅ — укладывается в свободные трансферы, "
-                        "⏸ — ждёт следующего тура."
+                        "✅ — укладывается в свободные трансферы · "
+                        "💰 — сверх свободных, но прирост перекрывает −4 · "
+                        "⏸ — не окупает штраф, ждёт следующего тура."
                     )
 
                     # --- Запреты ---
