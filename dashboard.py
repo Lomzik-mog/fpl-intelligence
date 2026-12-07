@@ -1359,6 +1359,50 @@ with tab_fc:
         )
         st.dataframe(df_fc_disp, width='stretch', hide_index=True)
 
+    # Из чего складывается xP. Число без разложения нельзя проверить глазами:
+    # непонятно, тащит ли игрока один гол или надёжный выход на поле. Здесь
+    # компоненты лежат рядом, и видно, на чём именно держится прогноз.
+    _xp_comp_path = DATA_DIR / "xp" / f"gw{next_gw:02d}.csv"
+    _comp_cols = [
+        ("xp_goals", "Голы"), ("xp_assists", "Ассисты"),
+        ("xp_cs", "Сухие"), ("xp_saves", "Сейвы"),
+        ("xp_defcon", "Defcon"), ("xp_bonus", "Бонус"),
+        ("xp_app", "Выход"), ("xp_conceded", "Пропущ."),
+        ("xp_cards", "Карточки"),
+    ]
+    if _xp_comp_path.exists():
+        _comp_df = pd.read_csv(_xp_comp_path, encoding="utf-8-sig")
+        _have_comp = [c for c, _ in _comp_cols if c in _comp_df.columns]
+        if _have_comp and "xP" in _comp_df.columns:
+            with st.expander("Из чего складывается xP"):
+                st.caption(
+                    "Разложение прогноза по компонентам. Сумма компонентов "
+                    "и есть xP — если она расходится с таблицей выше, значит "
+                    "источники разные, и это надо видеть."
+                )
+                _show = _comp_df.dropna(subset=["xP"]).sort_values(
+                    "xP", ascending=False
+                ).head(15)
+                _rows = []
+                for _, _r in _show.iterrows():
+                    _row = {"Игрок": _r.get("web_name"),
+                            "Клуб": _r.get("team"),
+                            "Поз": _r.get("pos")}
+                    for _c, _label in _comp_cols:
+                        if _c in _show.columns:
+                            _v = _r.get(_c)
+                            _row[_label] = (f"{_v:+.2f}"
+                                            if pd.notna(_v) and abs(_v) >= 0.005
+                                            else "·")
+                    _row["xP"] = f"{_r['xP']:.2f}"
+                    _rows.append(_row)
+                st.dataframe(pd.DataFrame(_rows), width="stretch",
+                             hide_index=True)
+                st.caption(
+                    "Игроки без продвинутой статистики MarkStats в этот "
+                    "список не попадают: их xP пуст, а не ноль."
+                )
+
 with tab_plan:
     # Вкладка отвечает на пять разных вопросов, и раньше все они лежали
     # одним свитком из девяти разделов: чтобы понять, что делать, надо было
@@ -1384,6 +1428,7 @@ with tab_plan:
         from tools import replacements as _repl
         from tools import personal_config as _pcfg
         from tools import captain as _cap
+        from tools import captaincy as _capm
         from tools import fixture_calendar as _fcal
         from tools import slump_fix as _sfix
         from tools import lineup as _lu
@@ -1497,6 +1542,18 @@ with tab_plan:
                         _state, _per_gw, _hz_gws, _cfg,
                         ceilings=_cap.load_ceilings(DATA_DIR),
                     )
+                    # Дифференциалам нужен ownership, которого нет в xp-файле:
+                    # он лежит в bootstrap. Добавляем здесь, чтобы модуль
+                    # tools/captaincy.py не знал про формат дашборда.
+                    _xp_own = _xp_df.copy()
+                    if "selected_by_percent_num" in merged.columns:
+                        _xp_own["ownership"] = _xp_own["fpl_id"].map(
+                            merged.set_index("id")["selected_by_percent_num"]
+                        )
+                    if "price" in merged.columns:
+                        _xp_own["price"] = _xp_own["fpl_id"].map(
+                            merged.set_index("id")["price"]
+                        )
                     _slumps, _slump_note = _fcal.find_slumps(
                         _state, _per_gw, _hz_gws
                     )
@@ -1804,6 +1861,85 @@ with tab_plan:
                                 "Ротация почти ничего не даёт — можно "
                                 "поставить одного капитана на весь горизонт "
                                 "и не думать об этом."
+                            )
+
+                        # --- Толпа и дифференциалы ---
+                        # Капитан — это не только «сколько наберёт», но и «что
+                        # потеряю, если угадаю один, а поле угадает другого».
+                        # Без ownership решение о риске невозможно.
+                        st.markdown("**Капитан толпы**")
+                        _own_col = "selected_by_percent_num"
+                        if _own_col in _summary.columns and _cap_plan:
+                            _own_df = _summary.dropna(
+                                subset=["sq_xP_gw", _own_col]
+                            )
+                            if not _own_df.empty:
+                                _crowd = _own_df.sort_values(
+                                    _own_col, ascending=False
+                                ).iloc[0]
+                                _mine = _cap_plan[0]
+                                if _crowd["web_name"] == _mine["captain"]:
+                                    st.caption(
+                                        f"Модель согласна с полем: "
+                                        f"**{_crowd['web_name']}** — "
+                                        f"{_crowd[_own_col]:.0f}% взяли, "
+                                        f"{_crowd['sq_xP_gw']:.2f} xP."
+                                    )
+                                else:
+                                    _diff_xp = (_mine["captain_xp"]
+                                                - _crowd["sq_xP_gw"])
+                                    st.caption(
+                                        f"Поле ставит **{_crowd['web_name']}** "
+                                        f"({_crowd[_own_col]:.0f}%), "
+                                        f"модель — **{_mine['captain']}** "
+                                        f"({_mine['captain_xp']:.2f} против "
+                                        f"{_crowd['sq_xP_gw']:.2f} xP, "
+                                        f"разница {_diff_xp:+.2f}). "
+                                        + (
+                                            "Ставка против поля: угадаете — "
+                                            "отыграете, ошибётесь — "
+                                            "потеряете вдвойне."
+                                            if _diff_xp > 0
+                                            else "Модель не видит выигрыша "
+                                                 "в ставке против поля."
+                                        )
+                                    )
+
+                        # Дифференциалы: очки там, где их мало кто ищет.
+                        # Считается тем же модулем, что и в tools/captaincy.py,
+                        # поэтому цифры совпадают с CLI.
+                        st.markdown("**Дифференциалы — очки мимо поля**")
+                        st.caption(
+                            "Diff Score = xP × (1 − ownership) × P(start). "
+                            "Высокий счёт у игрока, которого почти никто не "
+                            "взял: его очки отыгрывают место в мини-лиге."
+                        )
+                        _diff = _capm.differentials(
+                            _xp_own, max_ownership=20.0,
+                            min_p_start=0.5, top_n=8,
+                        )
+                        if _diff.empty:
+                            st.info(
+                                "Под порог (ownership ≤ 20%, "
+                                "P(start) ≥ 0.5) никто не попал."
+                            )
+                        else:
+                            _d_rows = []
+                            for _, _d in _diff.iterrows():
+                                _d_rows.append({
+                                    "Игрок": _d["web_name"],
+                                    "Клуб": _d["team"],
+                                    "Поз": _d["pos"],
+                                    "Соперник": _d["opponents"],
+                                    "xP": f"{_d['xP']:.2f}",
+                                    "P(старт)": f"{_d['p_start']:.0%}",
+                                    "Взяли": f"{_d['ownership']:.1f}%",
+                                    "Цена": f"£{_d['price']:.1f}m",
+                                    "Diff": f"{_d['diff_score']:.2f}",
+                                })
+                            st.dataframe(
+                                pd.DataFrame(_d_rows), width="stretch",
+                                hide_index=True,
                             )
 
                     # --- Календарь ---
