@@ -24,24 +24,36 @@ st.markdown("""
         background: white;
     }
     .ms-table {
+        /* 100% + проценты в <colgroup>: таблица занимает контейнер целиком
+           и подстраивается под ширину окна, без пустой полосы справа. */
         width: 100%;
         border-collapse: collapse;
+        /* auto, не fixed: при fixed браузер игнорирует min-width на th и
+           сжимает колонки по процентам до обрезки имён. auto соблюдает
+           и проценты, и минимумы — таблица занимает контейнер, но не уже
+           суммы минимумов. */
+        table-layout: auto;
         font-size: 13px;
         font-family: 'Inter', sans-serif !important;
     }
     .ms-table th {
         background: #F8FAFC;
-        /* Было 12px по горизонтали при min-width 80px: 13 колонок давали
-           ~1200px одних отступов, и таблица уезжала за экран. */
-        padding: 10px 7px;
+        /* border-box: отступ входит в ширину колонки, а не добавляется
+           сверх процентов из <col>. Иначе 13 колонок по 14px padding
+           выталкивали таблицу на 182px за контейнер. */
+        box-sizing: border-box;
+        padding: 10px 6px;
         text-align: left;
         font-weight: 600;
         color: #475569;
         border-bottom: 2px solid #E2E8F0;
         border-right: 1px solid #E2E8F0;
-        position: sticky;
-        top: 0;
-        z-index: 10;
+        /* overflow:hidden обязателен: стрелка сортировки — отдельный <span>
+           с nowrap, и без обрезки она выходила за границу последней
+           колонки на 81px, растягивая scroll-width контейнера. Отсюда и
+           была «лишняя» белая полоса справа. */
+        overflow: hidden;
+        text-overflow: ellipsis;
         white-space: nowrap;
         min-width: 0;
     }
@@ -49,42 +61,31 @@ st.markdown("""
         border-right: none;
     }
     .ms-table th.sticky-col {
-        position: sticky;
-        left: 0;
-        z-index: 15;
         background: #F8FAFC;
-        min-width: 100px;
     }
     .ms-table th.sticky-col-2 {
-        position: sticky;
-        left: 100px;
-        z-index: 15;
         background: #F8FAFC;
-        min-width: 120px;
     }
     .ms-table td {
-        padding: 8px 7px;
+        box-sizing: border-box;
+        padding: 8px 6px;
         border-bottom: 1px solid #F1F5F9;
         border-right: 1px solid #F1F5F9;
         color: #0F172A;
         font-family: 'Inter', sans-serif !important;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .ms-table td:last-child {
         border-right: none;
     }
+    /* Липкие колонки больше не нужны: проценты в <colgroup> гарантируют,
+       что таблица занимает контейнер целиком и горизонтального скролла нет.
+       А position:sticky на ячейках при table-layout:fixed расширял
+       scroll-width контейнера на 81px — отсюда была «лишняя» белая полоса. */
     .ms-table td.sticky-col {
-        position: sticky;
-        left: 0;
-        background: white;
-        z-index: 5;
         font-weight: 600;
-    }
-    .ms-table td.sticky-col-2 {
-        position: sticky;
-        left: 100px;
-        background: white;
-        z-index: 5;
     }
     .ms-table tr {
         position: relative;
@@ -1042,24 +1043,36 @@ with tab_stats:
         background: white;
     }
     .ms-table {
+        /* 100% + проценты в <colgroup>: таблица занимает контейнер целиком
+           и подстраивается под ширину окна, без пустой полосы справа. */
         width: 100%;
         border-collapse: collapse;
+        /* auto, не fixed: при fixed браузер игнорирует min-width на th и
+           сжимает колонки по процентам до обрезки имён. auto соблюдает
+           и проценты, и минимумы — таблица занимает контейнер, но не уже
+           суммы минимумов. */
+        table-layout: auto;
         font-size: 13px;
         font-family: 'Inter', sans-serif !important;
     }
     .ms-table th {
         background: #F8FAFC;
-        /* Было 12px по горизонтали при min-width 80px: 13 колонок давали
-           ~1200px одних отступов, и таблица уезжала за экран. */
-        padding: 10px 7px;
+        /* border-box: отступ входит в ширину колонки, а не добавляется
+           сверх процентов из <col>. Иначе 13 колонок по 14px padding
+           выталкивали таблицу на 182px за контейнер. */
+        box-sizing: border-box;
+        padding: 10px 6px;
         text-align: left;
         font-weight: 600;
         color: #475569;
         border-bottom: 2px solid #E2E8F0;
         border-right: 1px solid #E2E8F0;
-        position: sticky;
-        top: 0;
-        z-index: 10;
+        /* overflow:hidden обязателен: стрелка сортировки — отдельный <span>
+           с nowrap, и без обрезки она выходила за границу последней
+           колонки на 81px, растягивая scroll-width контейнера. Отсюда и
+           была «лишняя» белая полоса справа. */
+        overflow: hidden;
+        text-overflow: ellipsis;
         white-space: nowrap;
         min-width: 0;
     }
@@ -1067,42 +1080,31 @@ with tab_stats:
         border-right: none;
     }
     .ms-table th.sticky-col {
-        position: sticky;
-        left: 0;
-        z-index: 15;
         background: #F8FAFC;
-        min-width: 100px;
     }
     .ms-table th.sticky-col-2 {
-        position: sticky;
-        left: 100px;
-        z-index: 15;
         background: #F8FAFC;
-        min-width: 120px;
     }
     .ms-table td {
-        padding: 8px 7px;
+        box-sizing: border-box;
+        padding: 8px 6px;
         border-bottom: 1px solid #F1F5F9;
         border-right: 1px solid #F1F5F9;
         color: #0F172A;
         font-family: 'Inter', sans-serif !important;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .ms-table td:last-child {
         border-right: none;
     }
+    /* Липкие колонки больше не нужны: проценты в <colgroup> гарантируют,
+       что таблица занимает контейнер целиком и горизонтального скролла нет.
+       А position:sticky на ячейках при table-layout:fixed расширял
+       scroll-width контейнера на 81px — отсюда была «лишняя» белая полоса. */
     .ms-table td.sticky-col {
-        position: sticky;
-        left: 0;
-        background: white;
-        z-index: 5;
         font-weight: 600;
-    }
-    .ms-table td.sticky-col-2 {
-        position: sticky;
-        left: 100px;
-        background: white;
-        z-index: 5;
     }
     .ms-table tr {
         position: relative;
@@ -1172,23 +1174,44 @@ with tab_stats:
     MAX_VALS = {"1 GW": 4.0, "5 GW": 4.0, "6+": 50, "10+": 20,
                 "NPxG/90": 0.70, "OPxA/90": 0.40, "SPxA/90": 0.16}
 
-    # Ширины колонок задаются явно. Без этого браузер раздаёт место по
-    # содержимому, и 13 колонок давали 1385px против 1097px контейнера —
-    # приходилось скроллить вбок. Значения подобраны под реальный контент:
-    # имя до 15 символов, клуб 3 буквы, остальное — числа.
-    _COL_WIDTHS = {
-        "Имя": "150px", "Клуб": "46px", "Поз": "40px", "Цена": "50px",
-        "Соперник": "76px", "1 GW": "58px", "5 GW": "58px",
-        "xG": "50px", "xA": "50px",
+    # Ширины задаются в процентах от контейнера, а не в пикселях: при
+    # фиксированных px на узком окне (1366px) таблица не влезала и требовала
+    # скролла, а на широком оставляла пустую полосу справа. Проценты решают
+    # обе проблемы сразу — сумма всегда ровно 100%.
+    # Проценты задают долю от контейнера, min-width — нижнюю границу, ниже
+    # которой колонка не сжимается. Без минимума на узком окне (1366px)
+    # имена превращались в «На…» и «B.F…». С ним таблица вместо обрезки
+    # включает горизонтальный скролл — это меньшее зло.
+    _COL_PCT = {
+        "Имя": "17.0", "Клуб": "5.5", "Поз": "5.0", "Цена": "6.0",
+        "Соперник": "8.5", "1 GW": "6.5", "5 GW": "6.5",
+        "xG": "6.0", "xA": "6.0",
     }
-    _DEFAULT_W = "70px"
+    _COL_MIN = {
+        "Имя": "132px", "Клуб": "42px", "Поз": "40px", "Цена": "48px",
+        "Соперник": "66px", "1 GW": "52px", "5 GW": "52px",
+        "xG": "46px", "xA": "46px",
+    }
+    # Сумма всех процентов должна быть ровно 100, иначе справа остаётся
+    # полоса или появляется скролл. Фиксированные дают 67%, «Min.» берёт
+    # 9% (четыре цифры), остальные три колонки — по 8%.
+    _DEFAULT_PCT = "8.0"
+    # min-width работает только на ячейках: <col> его игнорирует, поэтому
+    # минимум ставится инлайном на <th>. Без него на узком окне имена
+    # обрезались до «На…» и «B.F…».
+    _COL_MIN = {
+        "Имя": "132px", "Клуб": "42px", "Поз": "40px", "Цена": "48px",
+        "Соперник": "66px", "1 GW": "52px", "5 GW": "52px",
+        "xG": "46px", "xA": "46px",
+    }
+    _DEFAULT_MIN = "62px"
     html_code += "<colgroup>\n"
     for col in headers:
-        w = _COL_WIDTHS.get(col)
+        w = _COL_PCT.get(col)
         if w is None:
             # Колонки с окном туров: «Min. 8–11», «Голы 8–11» и т.п.
-            w = "86px" if col.startswith("Min.") else _DEFAULT_W
-        html_code += f'<col style="width:{w}">\n'
+            w = "9.0" if col.startswith("Min.") else _DEFAULT_PCT
+        html_code += f'<col style="width:{w}%">\n'
     html_code += "</colgroup>\n"
     html_code += "<thead>\n<tr>\n"
 
@@ -1199,7 +1222,13 @@ with tab_stats:
         elif i == 1:
             sticky_class = "sticky-col-2"
         sort_type = "num" if col in NUMERIC_COLS else "str"
-        html_code += f'<th class="{sticky_class}" data-sort="{sort_type}" data-col="{i}">{col} <span class="sort-icon">↕</span></th>\n'
+        mw = _COL_MIN.get(col)
+        if mw is None:
+            mw = "78px" if col.startswith("Min.") else _DEFAULT_MIN
+        html_code += (
+            f'<th class="{sticky_class}" data-sort="{sort_type}" data-col="{i}"'
+            f' style="min-width:{mw}">{col} <span class="sort-icon">↕</span></th>\n'
+        )
 
     html_code += "</tr>\n</thead>\n<tbody>\n"
 
