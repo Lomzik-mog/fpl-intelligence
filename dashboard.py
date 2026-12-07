@@ -1155,6 +1155,7 @@ with tab_plan:
         from tools import replacements as _repl
         from tools import personal_config as _pcfg
         from tools import captain as _cap
+        from tools import fixture_calendar as _fcal
 
         _cfg = _pcfg.load_config(ROOT / "config" / "personal.json")
         _hz_gws = int(_cfg.get("horizon_gws") or 5)
@@ -1404,6 +1405,72 @@ with tab_plan:
                     st.dataframe(
                         _cal_show.round(2), width="stretch", hide_index=True
                     )
+
+                    # --- Провалы календаря и окно замены ---
+                    st.subheader("Где календарь проседает")
+                    _slumps, _slump_note = _fcal.find_slumps(
+                        _state, _per_gw, _hz_gws
+                    )
+                    st.caption(_slump_note)
+                    if _slumps:
+                        _sl_rows = []
+                        for _s in _slumps:
+                            _opps = ", ".join(
+                                f"GW{g['gw']} {'д' if g['is_home'] else 'г'}"
+                                f" {g['opp']}"
+                                for g in _s["gws"]
+                            )
+                            _sl_rows.append({
+                                "Игрок": _s["player"],
+                                "Туры": f"GW{_s['start_gw']}–{_s['end_gw']}",
+                                "Длина": _s["length"],
+                                "Норма xP": f"{_s['avg_xp']:.2f}",
+                                "Потеря": f"{_s['lost']:.2f}",
+                                "Успеть до": f"GW{_s['sell_before_gw']}",
+                                "Решение": _s["verdict"],
+                                "Матчи": _opps,
+                            })
+                        st.dataframe(
+                            pd.DataFrame(_sl_rows), width="stretch",
+                            hide_index=True,
+                        )
+
+                    _windows, _win_note = _fcal.slump_windows(
+                        _slumps, _state.get("fts")
+                    )
+                    if _windows:
+                        st.caption(_win_note)
+                        for _w in _windows:
+                            st.markdown(
+                                f"- **до GW{_w['gw']}** — "
+                                + ", ".join(_w["players"])
+                                + f" (суммарная потеря {_w['total_lost']:.2f} xP)"
+                            )
+                    else:
+                        st.info(
+                            "Серий, ради которых стоит тратить трансфер, нет. "
+                            "Календарь ровный — переждать дешевле, чем менять."
+                        )
+
+                    # Самые тяжёлые туры для команды целиком.
+                    _hard = _fcal.weakest_gameweeks(_state, _per_gw, _hz_gws)
+                    if _hard:
+                        st.markdown("**Самые тяжёлые туры для команды**")
+                        _hd_rows = []
+                        for _h in _hard:
+                            _hd_rows.append({
+                                "Тур": f"GW{_h['gw']}",
+                                "xP состава": f"{_h['total_xp']:.1f}",
+                                "К среднему": f"{_h['vs_average']:+.2f}",
+                                "Тянут вниз": ", ".join(
+                                    f"{x['player']} ({x['xp']:.1f})"
+                                    for x in _h["hardest"]
+                                ),
+                            })
+                        st.dataframe(
+                            pd.DataFrame(_hd_rows), width="stretch",
+                            hide_index=True,
+                        )
 
                     # --- Допущения ---
                     with st.expander("Что модель предполагает (важно понимать)"):
