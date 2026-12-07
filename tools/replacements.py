@@ -158,6 +158,54 @@ def replacements_for(
     return variants, note
 
 
+def _xi_delta(squad_state, per_gw, finding, variant):
+    """Насколько замена улучшает очки лучшей расстановки за горизонт.
+
+    Наивный «xP нового минус xP уходящего» завышает выгоду: если
+    купленный игрок всё равно сел бы в запас, прирост равен нулю.
+    Здесь считаем сумму xP за горизонт для состава до и после замены
+    и берём разницу между лучшими основами.
+
+    Возвращает None, если данных не хватает — тогда вызывающий код
+    покажет только простой прирост, но не выдаст его за точный.
+    """
+    try:
+        import lineup
+    except ImportError:  # импорт из пакета tools
+        from . import lineup
+
+    if per_gw is None or per_gw.empty:
+        return None
+
+    out_id = finding.get("fpl_id")
+    if out_id is None:
+        return None
+
+    totals = per_gw.groupby("fpl_id")["xp"].sum()
+    players = []
+    for p in squad_state.get("players") or []:
+        xp = float(totals.get(p["fpl_id"], 0.0))
+        players.append({"fpl_id": p["fpl_id"], "pos": p["pos"], "xp": xp})
+    if not players:
+        return None
+
+    before, _, _, _ = lineup.pick_starting_xi(players)
+
+    after = []
+    for p in players:
+        if p["fpl_id"] == out_id:
+            after.append({
+                "fpl_id": variant["fpl_id"],
+                "pos": variant.get("pos") or p["pos"],
+                "xp": float(totals.get(variant["fpl_id"], 0.0)),
+            })
+        else:
+            after.append(p)
+
+    xi_after, _, _, _ = lineup.pick_starting_xi(after)
+    return round(sum(p["xp"] for p in xi_after) - sum(p["xp"] for p in before), 2)
+
+
 def plan_transfers(findings, squad_state, per_gw, candidates, config=None):
     """План трансферов с учётом числа свободных и цены лишних.
 
@@ -217,6 +265,13 @@ def plan_transfers(findings, squad_state, per_gw, candidates, config=None):
         delta_gw = (best["delta"] / horizon) if best else 0.0
         net = (best["delta"] - cost) if best else 0.0
 
+        # Прирост с учётом основы: купленный игрок может сесть в запас,
+        # и тогда реального прироста нет вовсе. Считаем честно — как
+        # меняются очки лучшей расстановки до и после замены.
+        xi_gain = None
+        if best:
+            xi_gain = _xi_delta(squad_state, per_gw, f, best)
+
         plan.append({
             "finding": f,
             "variants": fresh,
@@ -226,6 +281,7 @@ def plan_transfers(findings, squad_state, per_gw, candidates, config=None):
             "delta_per_gw": round(delta_gw, 3),
             "hit_cost": cost,
             "net": round(net, 2),
+            "xi_gain": xi_gain,
             "worth_hit": (not within) and net > 0,
         })
         # Занимаем лучший вариант в любом случае: купить одного игрока
