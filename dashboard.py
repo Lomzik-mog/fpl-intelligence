@@ -976,12 +976,14 @@ with tab_stats:
     }
     _use_range = "minutes_range" in df_work.columns and gw_range is not None
 
+    # «|Δ| минут», «6+ points» и «10+ points» убраны из этой вкладки: первая
+    # дублирует Min. и путает, вторые — вероятности на тур, они уместны в
+    # «Прогнозе», а не рядом с фактами сезона.
     _cols = [
         "web_name", "team_short", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw",
         "minutes", "expected_goals", "expected_assists",
-        "goals_scored", "assists", "total_points", "minutes_abs_diff",
-        "sq_p_ge_6", "sq_p_ge_10",
+        "goals_scored", "assists", "total_points",
         "NPxG_per90", "OPxA_per90", "SPxA_per90",
     ]
     _names = {
@@ -1014,7 +1016,7 @@ with tab_stats:
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
-    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "|Δ| минут", "xG", "xA", "NPxG/90", "OPxA/90", "SPxA/90"]:
+    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "xG", "xA", "NPxG/90", "OPxA/90", "SPxA/90"]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
     # Заголовки диапазона содержат номера туров, поэтому ищем их по префиксу.
     _count_cols = [c for c in df_display.columns
@@ -1022,8 +1024,6 @@ with tab_stats:
                    or c.startswith(("Голы GW", "Ассисты GW", "Очки GW"))]
     for column in _count_cols:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").fillna(0).astype(int)
-    for column in ["6+ points", "10+ points"]:
-        df_display[column] = (pd.to_numeric(df_display[column], errors="coerce") * 100.0).round(1)
     st.markdown(f"<h2 style='margin-bottom: 16px;'>📊 Игроки на GW {next_gw}</h2>", unsafe_allow_html=True)
                 
     # HTML-таблица с MarkStats-стилем
