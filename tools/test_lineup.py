@@ -163,5 +163,61 @@ class TestCompareToCurrent(unittest.TestCase):
         self.assertIsNone(lineup.compare_to_current([], {}))
 
 
+class TestSwapPairs(unittest.TestCase):
+    def test_pairs_match_position(self):
+        """Менять вратаря на защитника нельзя — пары должны совпадать."""
+        players = [
+            _p(1, "GKP", 3.0), _p(2, "GKP", 5.0),
+            _p(3, "DEF", 5.0), _p(4, "DEF", 4.0), _p(5, "DEF", 3.0),
+            _p(6, "MID", 6.0), _p(7, "MID", 5.0), _p(8, "MID", 2.0),
+            _p(9, "MID", 2.0), _p(10, "MID", 1.0),
+            _p(11, "FWD", 4.0), _p(12, "FWD", 3.0), _p(13, "FWD", 1.0),
+            _p(14, "DEF", 1.0), _p(15, "DEF", 1.0),
+        ]
+        # Слабый вратарь в основе, сильный на скамейке.
+        mult = {p["fpl_id"]: 1 for p in players}
+        mult[1], mult[2] = 1, 0
+        r = lineup.compare_to_current(players, mult)
+        for pair in r["swaps"]["pairs"]:
+            self.assertEqual(
+                pair["up"]["pos"], pair["down"]["pos"],
+                "пара поднят/опущен должна быть одной позиции",
+            )
+
+    def test_stronger_keeper_promoted(self):
+        players = [
+            _p(1, "GKP", 3.0), _p(2, "GKP", 5.0),
+            _p(3, "DEF", 5.0), _p(4, "DEF", 4.0), _p(5, "DEF", 3.0),
+            _p(6, "MID", 6.0), _p(7, "MID", 5.0), _p(8, "MID", 2.0),
+            _p(9, "MID", 2.0), _p(10, "MID", 1.0),
+            _p(11, "FWD", 4.0), _p(12, "FWD", 3.0), _p(13, "FWD", 1.0),
+            _p(14, "DEF", 1.0), _p(15, "DEF", 1.0),
+        ]
+        mult = {p["fpl_id"]: 1 for p in players}
+        mult[2] = 0
+        r = lineup.compare_to_current(players, mult)
+        self.assertIn(2, [p["fpl_id"] for p in r["bench_up"]])
+        self.assertIn(1, [p["fpl_id"] for p in r["xi_down"]])
+
+    def test_unpaired_players_are_reported(self):
+        """Игроки без пары по позиции не теряются в отчёте."""
+        ups = [{"fpl_id": 1, "pos": "DEF", "xp": 5.0}]
+        downs = [{"fpl_id": 2, "pos": "MID", "xp": 1.0}]
+        sw = lineup._pair_swaps(ups, downs)
+        self.assertEqual(sw["pairs"], [])
+        self.assertEqual([p["fpl_id"] for p in sw["left_up"]], [1])
+        self.assertEqual([p["fpl_id"] for p in sw["left_down"]], [2])
+
+    def test_each_player_used_once(self):
+        ups = [
+            {"fpl_id": 1, "pos": "DEF", "xp": 5.0},
+            {"fpl_id": 2, "pos": "DEF", "xp": 4.0},
+        ]
+        downs = [{"fpl_id": 3, "pos": "DEF", "xp": 1.0}]
+        sw = lineup._pair_swaps(ups, downs)
+        self.assertEqual(len(sw["pairs"]), 1)
+        self.assertEqual(len(sw["left_up"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

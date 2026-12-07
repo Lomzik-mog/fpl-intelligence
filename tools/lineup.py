@@ -142,13 +142,44 @@ def compare_to_current(players, multipliers):
         key=lambda x: x["xp"],
     )
 
+    # Пары «поднять / опустить» сопоставляем по позиции: менять вратаря
+    # на защитника нельзя, и показывать такую пару — вводить в заблуждение.
+    swaps = _pair_swaps(bench_up, xi_down)
+
     return {
         "current_total": round(current_total, 2),
         "best_total": round(best_total, 2),
         "gain": round(best_total - current_total, 2),
         "bench_up": bench_up,
         "xi_down": xi_down,
+        "swaps": swaps,
         "formation": form,
         "current_xi": current_xi,
         "best_xi": best_xi,
     }
+
+
+def _pair_swaps(ups, downs):
+    """Сопоставить поднимаемых и опускаемых так, чтобы позиция совпадала.
+
+    Если в основе не хватает защитника, а на скамейке сидит защитник —
+    их и надо поменять местами. Пары по позиции читаются как действие;
+    пары «наугад» заставляют пользователя самого разбираться, кто чей.
+    Остаток без пары возвращается отдельными списками.
+    """
+    pending = list(downs)
+    pairs = []
+    used = set()
+    for up in ups:
+        match = None
+        for down in pending:
+            if down["pos"] == up["pos"] and down["fpl_id"] not in used:
+                match = down
+                break
+        if match is None:
+            continue
+        used.add(match["fpl_id"])
+        pairs.append({"up": up, "down": match})
+    left_up = [u for u in ups if u["fpl_id"] not in {p["up"]["fpl_id"] for p in pairs}]
+    left_down = [d for d in downs if d["fpl_id"] not in used]
+    return {"pairs": pairs, "left_up": left_up, "left_down": left_down}

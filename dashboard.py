@@ -1017,15 +1017,35 @@ with tab_plan:
                             )
 
                         _fix_rows = []
-                        for _up, _down in zip(_cmp["bench_up"],
-                                              _cmp["xi_down"]):
+                        _sw = _cmp["swaps"]
+                        for _p in _sw["pairs"]:
                             _fix_rows.append({
-                                "Поднять в основу": _up["web_name"],
-                                "Поз": _up["pos"],
-                                "xP": f"{_up['xp']:.2f}",
-                                "На скамейку": _down["web_name"],
-                                "Поз ": _down["pos"],
-                                "xP ": f"{_down['xp']:.2f}",
+                                "Поднять в основу": _p["up"]["web_name"],
+                                "Поз": _p["up"]["pos"],
+                                "xP": f"{_p['up']['xp']:.2f}",
+                                "На скамейку": _p["down"]["web_name"],
+                                "Поз ": _p["down"]["pos"],
+                                "xP ": f"{_p['down']['xp']:.2f}",
+                            })
+                        # Игроки без пары по позиции — их не меняют местами
+                        # напрямую, но они всё равно входят в лучшую основу.
+                        for _u in _sw["left_up"]:
+                            _fix_rows.append({
+                                "Поднять в основу": _u["web_name"],
+                                "Поз": _u["pos"],
+                                "xP": f"{_u['xp']:.2f}",
+                                "На скамейку": "—",
+                                "Поз ": "—",
+                                "xP ": "—",
+                            })
+                        for _d in _sw["left_down"]:
+                            _fix_rows.append({
+                                "Поднять в основу": "—",
+                                "Поз": "—",
+                                "xP": "—",
+                                "На скамейку": _d["web_name"],
+                                "Поз ": _d["pos"],
+                                "xP ": f"{_d['xp']:.2f}",
                             })
                         if _fix_rows:
                             st.dataframe(
