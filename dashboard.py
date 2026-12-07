@@ -972,6 +972,29 @@ with tab_plan:
                         _lu_mult[_p["fpl_id"]] = _p.get("multiplier") or 0
 
                     _cmp = _lu.compare_to_current(_lu_players, _lu_mult)
+
+                    # Потери копятся каждый тур, поэтому показываем итог
+                    # по всему горизонту, а не только текущий тур.
+                    _loss_total = 0.0
+                    _loss_rows = []
+                    for _g in sorted(_per_gw["gw"].unique()):
+                        _gx = _per_gw[_per_gw["gw"] == _g].set_index(
+                            "fpl_id")["xp"]
+                        _pl = [
+                            {"fpl_id": _p["fpl_id"], "pos": _p["pos"],
+                             "xp": float(_gx.get(_p["fpl_id"], 0.0))}
+                            for _p in _state["players"]
+                        ]
+                        _r = _lu.compare_to_current(_pl, _lu_mult)
+                        if _r:
+                            _loss_total += _r["gain"]
+                            _loss_rows.append({
+                                "Тур": f"GW{_g}",
+                                "Сейчас": f"{_r['current_total']:.2f}",
+                                "Лучшая": f"{_r['best_total']:.2f}",
+                                "Потери": f"{_r['gain']:+.2f}",
+                            })
+
                     if _cmp is None:
                         st.caption("Расстановку не посчитать: нет состава.")
                     elif _cmp["gain"] <= 0.01:
@@ -987,6 +1010,11 @@ with tab_plan:
                             f"лучшая {_cmp['best_total']:.2f}. "
                             f"Формация {_fmt_formation(_cmp['formation'])}."
                         )
+                        if _loss_total > _cmp["gain"] + 0.01:
+                            st.caption(
+                                f"За весь горизонт — **{_loss_total:.2f} "
+                                f"очка**, если ничего не менять."
+                            )
 
                         _fix_rows = []
                         for _up, _down in zip(_cmp["bench_up"],
@@ -1002,6 +1030,11 @@ with tab_plan:
                         if _fix_rows:
                             st.dataframe(
                                 pd.DataFrame(_fix_rows), width="stretch",
+                                hide_index=True,
+                            )
+                        with st.expander("Потери по турам"):
+                            st.dataframe(
+                                pd.DataFrame(_loss_rows), width="stretch",
                                 hide_index=True,
                             )
                         st.caption(
