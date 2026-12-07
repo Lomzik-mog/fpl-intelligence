@@ -1156,6 +1156,7 @@ with tab_plan:
         from tools import personal_config as _pcfg
         from tools import captain as _cap
         from tools import fixture_calendar as _fcal
+        from tools import slump_fix as _sfix
 
         _cfg = _pcfg.load_config(ROOT / "config" / "personal.json")
         _hz_gws = int(_cfg.get("horizon_gws") or 5)
@@ -1471,6 +1472,63 @@ with tab_plan:
                             pd.DataFrame(_hd_rows), width="stretch",
                             hide_index=True,
                         )
+
+                        # --- Кого купить под провальный тур ---
+                        st.subheader(
+                            f"Кем усилить GW{_hard[0]['gw']}"
+                        )
+                        st.caption(
+                            "Кандидаты оцениваются по этому туру и по "
+                            "остатку горизонта: игрок, который блеснёт "
+                            "один раз, перенесёт проблему дальше."
+                        )
+                        _fix, _fix_note = _sfix.best_replacement_for_week(
+                            _state, _per_gw, _hard[0]["gw"],
+                            limit=5, config=_cfg,
+                        )
+                        st.caption(_fix_note)
+                        if _fix:
+                            _fx_rows = [{
+                                "Игрок": x["web_name"],
+                                "Клуб": x["team"],
+                                "Поз": x["pos"],
+                                f"xP в GW{_hard[0]['gw']}": f"{x['xp_target']:.2f}",
+                                "Матч": (f"{'д' if x['is_home'] else 'г'} "
+                                         f"{x['opp']}"),
+                            } for x in _fix]
+                            st.dataframe(
+                                pd.DataFrame(_fx_rows), width="stretch",
+                                hide_index=True,
+                            )
+
+                    # Замены под конкретные провалы игроков.
+                    _slump_plans, _sp_note = _sfix.plan_for_slumps(
+                        _slumps, _state, _per_gw, horizon_end=next_gw + _hz_gws - 1
+                    )
+                    if _slump_plans:
+                        st.markdown("**Замена под провал календаря**")
+                        st.caption(_sp_note)
+                        for _sp in _slump_plans:
+                            _sl = _sp["slump"]
+                            st.markdown(
+                                f"_{_sl['player']}_ — GW{_sl['start_gw']}–"
+                                f"{_sl['end_gw']}, потеря {_sl['lost']:.2f} xP"
+                            )
+                            if _sp["candidates"]:
+                                _sp_rows = [{
+                                    "Купить": c["web_name"],
+                                    "Клуб": c["team"],
+                                    f"xP в GW{_sl['start_gw']}": f"{c['xp_target']:.2f}",
+                                    "Дальше": f"{c['xp_rest']:.2f}",
+                                    "Оценка": f"{c['score']:.2f}",
+                                    "Δ в туре": f"{c['delta_target']:+.2f}",
+                                } for c in _sp["candidates"]]
+                                st.dataframe(
+                                    pd.DataFrame(_sp_rows),
+                                    width="stretch", hide_index=True,
+                                )
+                            else:
+                                st.caption(_sp["note"])
 
                     # --- Допущения ---
                     with st.expander("Что модель предполагает (важно понимать)"):
