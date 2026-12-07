@@ -1252,12 +1252,19 @@ with tab_fc:
         st.dataframe(df_fc_disp, width='stretch', hide_index=True)
 
 with tab_plan:
-    st.header("🎯 План на 5 туров: где состав теряет очки")
-    st.caption(
-        "Модель смотрит на календарь, силу соперника, минуты и риск. "
-        "Минуты и вероятности старта взяты из ближайшего тура — это допущение, "
-        "а не прогноз травм."
-    )
+    # Вкладка отвечает на пять разных вопросов, и раньше все они лежали
+    # одним свитком из девяти разделов: чтобы понять, что делать, надо было
+    # дочитать до конца. Теперь вопросы разведены по под-вкладкам, а общий
+    # контекст (деньги, трансферы, легальность состава) вынесен наверх и
+    # виден всегда, чем бы ты ни занимался.
+    _PLAN_SECTIONS = [
+        "✅ Расстановка",
+        "🧩 Слабые места",
+        "🔁 Трансферы",
+        "🎖 Капитан",
+        "📅 Календарь",
+    ]
+    st.markdown("#### 🎯 План на 5 туров")
 
     try:
         import sys as _sys
@@ -1308,51 +1315,32 @@ with tab_plan:
                 if _state.get("error"):
                     st.error(_state["error"])
                 else:
-                    # --- Состояние команды ---
-                    _c1, _c2, _c3, _c4 = st.columns(4)
-                    _c1.metric("Банк", f"{_state['bank']:.1f}m")
-                    _c2.metric("Стоимость", f"{_state['value']:.1f}m")
+                    # --- Состояние команды: однострочный контекст ---
+                    # Метрики занимали целый экран ради четырёх чисел и
+                    # сдвигали ответ вниз. Одной строки текста хватает:
+                    # цифры те же, а горизонта они почти не тратят.
                     _ft = _state.get("fts")
-                    _c3.metric(
-                        "Свободных трансферов",
-                        _ft if _ft is not None else "?",
-                        help=_state.get("ft_note"),
-                    )
-                    _c4.metric("Туров в плане", _hz_gws)
-
                     if _ft is None:
-                        st.info(
-                            f"⚠️ {_state.get('ft_note')}. Число трансферов "
-                            "можно ввести вручную ниже — модель учтёт его "
-                            "в подсказках."
-                        )
                         _manual_ft = st.number_input(
                             "Свободных трансферов сейчас", min_value=0,
                             max_value=5, value=1, step=1,
                             key="manual_ft",
                         )
                         _state["fts"] = int(_manual_ft)
-                    else:
-                        st.caption(
-                            f"Свободных трансферов: **{_ft}** — "
-                            f"{_state.get('ft_note')}. "
-                            "Считается по правилам FPL из истории туров."
-                        )
+                        _ft = _state["fts"]
 
+                    # Легальность состава показывает только нарушение:
+                    # «всё в порядке» в этом месте — шум, а не новость.
                     _limits = _squad.check_limits(_state["players"], _state["rules"])
-                    if _limits:
-                        st.error("Состав нарушает правила: " + "; ".join(_limits))
-                    else:
-                        st.success(
-                            f"Состав легален: 15 игроков, лимит "
-                            f"{_state['rules']['team_limit']} из клуба соблюдён."
-                        )
 
-                    # --- Расстановка: кто должен быть в основе ---
-                    st.subheader("Кто должен выходить в основе")
+                    # ================= ПОДСЧЁТ =================
+                    # Всё считается до навигации: строка статуса у каждой
+                    # под-вкладки — это результат, и он должен быть известен
+                    # раньше, чем пользователь выберет, куда идти.
+                    _gw_now = int(_per_gw["gw"].min())
+
                     _lu_players = []
                     _lu_mult = {}
-                    _gw_now = int(_per_gw["gw"].min())
                     _now_xp = _per_gw[
                         _per_gw["gw"] == _gw_now
                     ].set_index("fpl_id")["xp"]
@@ -1389,200 +1377,289 @@ with tab_plan:
                                 "Потери": f"{_r['gain']:+.2f}",
                             })
 
-                    if _cmp is None:
-                        st.caption("Расстановку не посчитать: нет состава.")
-                    elif _cmp["gain"] <= 0.01:
-                        st.success(
-                            "Расстановка оптимальна: сильнейшие "
-                            "уже в основе."
-                        )
-                    else:
-                        st.warning(
-                            f"Расстановка теряет **{_cmp['gain']:.2f} очка** "
-                            f"в GW{_gw_now} по сравнению с лучшей: "
-                            f"сейчас {_cmp['current_total']:.2f}, "
-                            f"лучшая {_cmp['best_total']:.2f}. "
-                            f"Формация {_fmt_formation(_cmp['formation'])}."
-                        )
-                        if _loss_total > _cmp["gain"] + 0.01:
-                            st.caption(
-                                f"За весь горизонт — **{_loss_total:.2f} "
-                                f"очка**, если ничего не менять."
-                            )
-
-                        _fix_rows = []
-                        _sw = _cmp["swaps"]
-                        for _p in _sw["pairs"]:
-                            _fix_rows.append({
-                                "Поднять в основу": _p["up"]["web_name"],
-                                "Поз": _p["up"]["pos"],
-                                "xP": f"{_p['up']['xp']:.2f}",
-                                "На скамейку": _p["down"]["web_name"],
-                                "Поз ": _p["down"]["pos"],
-                                "xP ": f"{_p['down']['xp']:.2f}",
-                            })
-                        # Игроки без пары по позиции — их не меняют местами
-                        # напрямую, но они всё равно входят в лучшую основу.
-                        for _u in _sw["left_up"]:
-                            _fix_rows.append({
-                                "Поднять в основу": _u["web_name"],
-                                "Поз": _u["pos"],
-                                "xP": f"{_u['xp']:.2f}",
-                                "На скамейку": "—",
-                                "Поз ": "—",
-                                "xP ": "—",
-                            })
-                        for _d in _sw["left_down"]:
-                            _fix_rows.append({
-                                "Поднять в основу": "—",
-                                "Поз": "—",
-                                "xP": "—",
-                                "На скамейку": _d["web_name"],
-                                "Поз ": _d["pos"],
-                                "xP ": f"{_d['xp']:.2f}",
-                            })
-                        if _fix_rows:
-                            st.dataframe(
-                                pd.DataFrame(_fix_rows), width="stretch",
-                                hide_index=True,
-                            )
-                        with st.expander("Потери по турам"):
-                            st.dataframe(
-                                pd.DataFrame(_loss_rows), width="stretch",
-                                hide_index=True,
-                            )
-                        st.caption(
-                            "Расстановка меняется перед дедлайном без "
-                            "трансфера: это единственная правка, которая "
-                            "даёт очки бесплатно."
-                        )
-
-                    # --- Слабые места ---
+                    # Слабые места и сделки нужны ещё и разделу «Трансферы»:
+                    # они строятся на тех же находках.
                     _findings = _weak.diagnose(_state, _summary, _per_gw)
                     _sm = _weak.summarise(_findings)
-
-                    st.subheader("Слабые места состава")
-                    if _sm.empty:
-                        st.success("Явных слабых мест не найдено.")
-                    else:
-                        _sev_color = {
-                            "критично": "🔴", "важно": "🟠", "внимание": "🟡"
-                        }
-                        _sm_show = _sm.copy()
-                        _sm_show.insert(
-                            0, "", _sm_show["худшее"].map(
-                                lambda s: _sev_color.get(s, "•")
-                            )
-                        )
-                        _sm_show = _sm_show.rename(columns={
-                            "player": "Игрок", "team": "Клуб", "pos": "Поз",
-                            "price": "Цена", "проблем": "Проблем",
-                            "худшее": "Худшее", "причины": "Что не так",
-                        })
-                        _sm_show = _sm_show.drop(columns=["вес"])
-                        st.dataframe(_sm_show, width="stretch", hide_index=True)
-
-                    # --- Разбор по игроку ---
-                    if _findings:
-                        _names = _sm["player"].tolist()
-                        _pick = st.selectbox(
-                            "Разобрать игрока и подобрать замену", _names,
-                            key="plan_player",
-                        )
-                        _mine = [
-                            f for f in _findings
-                            if f["player"] == _pick
-                        ]
-                        for _f in _mine:
-                            st.markdown(
-                                f"- **{_f['severity']}** · {_f['kind']}: "
-                                f"{_f['detail']}"
-                            )
-
-                        _cands = _repl.build_candidates(_state, _summary, _cfg)
-                        _target = next(
-                            (f for f in _mine if f.get("fpl_id")), None
-                        )
-                        if _target:
-                            _variants, _note = _repl.replacements_for(
-                                _target, _state, _per_gw, _cands, _cfg
-                            )
-                            st.caption(_note)
-                            if _variants:
-                                _vf = pd.DataFrame(_variants).rename(columns={
-                                    "web_name": "Игрок", "team": "Клуб",
-                                    "pos": "Поз", "price": "Цена",
-                                    "xp_horizon": f"xP за {_hz_gws} туров",
-                                    "delta": "Прирост xP",
-                                    "affordable": "Хватает денег",
-                                })
-                                _vf = _vf.drop(columns=["fpl_id"])
-                                st.dataframe(_vf, width="stretch",
-                                             hide_index=True)
-                            else:
-                                st.info("Легальных вариантов замены нет.")
-
-                    # --- План трансферов ---
-                    st.subheader("Что менять в первую очередь")
+                    _cands = _repl.build_candidates(_state, _summary, _cfg)
                     _plan, _plan_note = _repl.plan_transfers(
                         _findings, _state, _per_gw, _cands, _cfg
                     )
-                    st.caption(_plan_note)
-                    _plan_rows = []
-                    for _p in _plan:
-                        _fd = _p["finding"]
-                        _best = _p["variants"][0] if _p["variants"] else None
-                        if _p["within_fts"]:
-                            _verdict = "свободный"
-                        elif _p["worth_hit"]:
-                            _verdict = "окупает −4"
-                        else:
-                            _verdict = "не окупает −4"
-                        _plan_rows.append({
-                            "": "✅" if _p["within_fts"] else (
-                                "💰" if _p["worth_hit"] else "⏸"
-                            ),
-                            "#": _p["priority"],
-                            "Продать": _fd["player"],
-                            "Причина": _fd["kind"],
-                            "Купить": _best["web_name"] if _best else "—",
-                            "Цена": f"{_best['price']:.1f}m" if _best else "—",
-                            "xP за тур": (f"{_p['delta_per_gw']:+.2f}"
-                                          if _best else "—"),
-                            "Штраф": (f"−{_p['hit_cost']}"
-                                      if _p["hit_cost"] else "0"),
-                            "Чистыми": (f"{_p['net']:+.2f}"
-                                        if _best else "—"),
-                            "Вердикт": _verdict,
-                        })
-                    st.dataframe(
-                        pd.DataFrame(_plan_rows), width="stretch",
-                        hide_index=True,
-                    )
-                    st.caption(
-                        "✅ — укладывается в свободные трансферы · "
-                        "💰 — сверх свободных, но прирост перекрывает −4 · "
-                        "⏸ — не окупает штраф, ждёт следующего тура."
-                    )
-
-                    # --- Запреты ---
-                    _excluded = _repl.excluded_report(
-                        _repl.build_candidates(_state, _summary, _cfg), _cfg
-                    )
-                    if _excluded:
-                        st.caption(
-                            "Исключены из рекомендаций по твоим настройкам: "
-                            + ", ".join(_excluded)
-                            + " · правится в config/personal.json"
-                        )
-
-                    # --- Капитан по турам ---
-                    st.subheader("Капитан на каждый тур")
                     _cap_plan, _cap_note = _cap.build_captain_plan(
                         _state, _per_gw, _hz_gws, _cfg,
                         ceilings=_cap.load_ceilings(DATA_DIR),
                     )
-                    if _cap_plan:
+                    _slumps, _slump_note = _fcal.find_slumps(
+                        _state, _per_gw, _hz_gws
+                    )
+                    _hard = _fcal.weakest_gameweeks(_state, _per_gw, _hz_gws)
+
+                    # ================= НАВИГАЦИЯ =================
+                    # Под-вкладки не должны прятать новость: у каждой свой
+                    # итог одной строкой, и он виден до перехода внутрь.
+                    _sec_gain = _cmp["gain"] if _cmp else 0.0
+                    _sec_free = sum(1 for _p in _plan if _p["within_fts"])
+                    _sec_hit = sum(
+                        1 for _p in _plan
+                        if not _p["within_fts"] and _p["worth_hit"]
+                    )
+                    _sec_worst = _sm.iloc[0]["худшее"] if not _sm.empty else "—"
+                    _sec_status = {
+                        _PLAN_SECTIONS[0]: (
+                            f"−{_sec_gain:.2f} xP" if _sec_gain > 0.01
+                            else "оптимальна"
+                        ),
+                        _PLAN_SECTIONS[1]: (
+                            f"{len(_sm)} · {_sec_worst}" if len(_sm)
+                            else "чисто"
+                        ),
+                        _PLAN_SECTIONS[2]: (
+                            f"✅{_sec_free} 💰{_sec_hit}"
+                            if _plan else "нечего менять"
+                        ),
+                        _PLAN_SECTIONS[3]: (
+                            f"{_cap_plan[0]['captain']} в GW{next_gw}"
+                            if _cap_plan else "нет"
+                        ),
+                        _PLAN_SECTIONS[4]: (
+                            f"{len(_slumps)} серий" if _slumps
+                            else "ровный"
+                        ),
+                    }
+                    _plan_section = st.segmented_control(
+                        "Раздел плана",
+                        _PLAN_SECTIONS,
+                        default=_PLAN_SECTIONS[0],
+                        format_func=lambda _s: (
+                            f"{_s} · {_sec_status.get(_s, '')}"
+                        ),
+                        key="plan_section",
+                        label_visibility="collapsed",
+                        width="stretch",
+                    ) or _PLAN_SECTIONS[0]
+
+                    st.caption(
+                        f"GW{next_gw}–GW{next_gw + _hz_gws - 1} · "
+                        f"банк **{_state['bank']:.1f}m** · "
+                        f"стоимость **{_state['value']:.1f}m** · "
+                        f"свободных трансферов **{_ft}** · "
+                        f"{_state.get('ft_note')}"
+                    )
+                    if _limits:
+                        st.error("Состав нарушает правила: " + "; ".join(_limits))
+
+                    # ================= РАССЧЁТНЫЕ РАЗДЕЛЫ =================
+                    # --- Расстановка: кто должен быть в основе ---
+                    if _plan_section == _PLAN_SECTIONS[0]:
+                        st.caption(
+                            "Единственная правка, которая даёт очки "
+                            "бесплатно: состав уже куплен, менять надо только "
+                            "порядок до дедлайна."
+                        )
+
+                        if _cmp is None:
+                            st.caption("Расстановку не посчитать: нет состава.")
+                        elif _cmp["gain"] <= 0.01:
+                            st.success(
+                                "Расстановка оптимальна: сильнейшие "
+                                "уже в основе."
+                            )
+                        else:
+                            st.warning(
+                                f"Расстановка теряет **{_cmp['gain']:.2f} очка** "
+                                f"в GW{_gw_now} по сравнению с лучшей: "
+                                f"сейчас {_cmp['current_total']:.2f}, "
+                                f"лучшая {_cmp['best_total']:.2f}. "
+                                f"Формация {_fmt_formation(_cmp['formation'])}."
+                            )
+                            if _loss_total > _cmp["gain"] + 0.01:
+                                st.caption(
+                                    f"За весь горизонт — **{_loss_total:.2f} "
+                                    f"очка**, если ничего не менять."
+                                )
+
+                            _fix_rows = []
+                            _sw = _cmp["swaps"]
+                            for _p in _sw["pairs"]:
+                                _fix_rows.append({
+                                    "Поднять в основу": _p["up"]["web_name"],
+                                    "Поз": _p["up"]["pos"],
+                                    "xP": f"{_p['up']['xp']:.2f}",
+                                    "На скамейку": _p["down"]["web_name"],
+                                    "Поз ": _p["down"]["pos"],
+                                    "xP ": f"{_p['down']['xp']:.2f}",
+                                })
+                            # Игроки без пары по позиции — их не меняют местами
+                            # напрямую, но они всё равно входят в лучшую основу.
+                            for _u in _sw["left_up"]:
+                                _fix_rows.append({
+                                    "Поднять в основу": _u["web_name"],
+                                    "Поз": _u["pos"],
+                                    "xP": f"{_u['xp']:.2f}",
+                                    "На скамейку": "—",
+                                    "Поз ": "—",
+                                    "xP ": "—",
+                                })
+                            for _d in _sw["left_down"]:
+                                _fix_rows.append({
+                                    "Поднять в основу": "—",
+                                    "Поз": "—",
+                                    "xP": "—",
+                                    "На скамейку": _d["web_name"],
+                                    "Поз ": _d["pos"],
+                                    "xP ": f"{_d['xp']:.2f}",
+                                })
+                            if _fix_rows:
+                                st.dataframe(
+                                    pd.DataFrame(_fix_rows), width="stretch",
+                                    hide_index=True,
+                                )
+                            with st.expander("Потери по турам"):
+                                st.dataframe(
+                                    pd.DataFrame(_loss_rows), width="stretch",
+                                    hide_index=True,
+                                )
+                            st.caption(
+                                "Расстановка меняется перед дедлайном без "
+                                "трансфера: это единственная правка, которая "
+                                "даёт очки бесплатно."
+                            )
+
+                    # --- Слабые места ---
+                    if _plan_section == _PLAN_SECTIONS[1]:
+                        st.caption(
+                            "Что мешает составу набирать очки: форма, минуты, "
+                            "календарь, цена. Строки отсортированы по весу, "
+                            "сверху — самое дорогое."
+                        )
+                        if _sm.empty:
+                            st.success("Явных слабых мест не найдено.")
+                        else:
+                            _sev_color = {
+                                "критично": "🔴", "важно": "🟠",
+                                "внимание": "🟡"
+                            }
+                            _sm_show = _sm.copy()
+                            _sm_show.insert(
+                                0, "", _sm_show["худшее"].map(
+                                    lambda s: _sev_color.get(s, "•")
+                                )
+                            )
+                            _sm_show = _sm_show.rename(columns={
+                                "player": "Игрок", "team": "Клуб", "pos": "Поз",
+                                "price": "Цена", "проблем": "Проблем",
+                                "худшее": "Худшее", "причины": "Что не так",
+                            })
+                            _sm_show = _sm_show.drop(columns=["вес"])
+                            st.dataframe(
+                                _sm_show, width="stretch", hide_index=True
+                            )
+
+                        # --- Разбор по игроку ---
+                        if _findings:
+                            _names = _sm["player"].tolist()
+                            _pick = st.selectbox(
+                                "Разобрать игрока и подобрать замену", _names,
+                                key="plan_player",
+                            )
+                            _mine = [
+                                f for f in _findings
+                                if f["player"] == _pick
+                            ]
+                            for _f in _mine:
+                                st.markdown(
+                                    f"- **{_f['severity']}** · {_f['kind']}: "
+                                    f"{_f['detail']}"
+                                )
+
+                            _target = next(
+                                (f for f in _mine if f.get("fpl_id")), None
+                            )
+                            if _target:
+                                _variants, _note = _repl.replacements_for(
+                                    _target, _state, _per_gw, _cands, _cfg
+                                )
+                                st.caption(_note)
+                                if _variants:
+                                    _vf = pd.DataFrame(
+                                        _variants
+                                    ).rename(columns={
+                                        "web_name": "Игрок", "team": "Клуб",
+                                        "pos": "Поз", "price": "Цена",
+                                        "xp_horizon": f"xP за {_hz_gws} туров",
+                                        "delta": "Прирост xP",
+                                        "affordable": "Хватает денег",
+                                    })
+                                    _vf = _vf.drop(columns=["fpl_id"])
+                                    st.dataframe(_vf, width="stretch",
+                                                 hide_index=True)
+                                else:
+                                    st.info("Легальных вариантов замены нет.")
+
+                    # --- План трансферов ---
+                    if _plan_section == _PLAN_SECTIONS[2]:
+                        st.caption(
+                            "Сделки по убыванию прироста. Прирост считается "
+                            "через лучшую основу: покупка, которая сядет на "
+                            "скамейку, честно показывает ноль."
+                        )
+                        st.caption(_plan_note)
+                        _plan_rows = []
+                        for _p in _plan:
+                            _fd = _p["finding"]
+                            _best = _p["variants"][0] if _p["variants"] else None
+                            if _p["within_fts"]:
+                                _verdict = "свободный"
+                            elif _p["worth_hit"]:
+                                _verdict = "окупает −4"
+                            else:
+                                _verdict = "не окупает −4"
+                            _plan_rows.append({
+                                "": "✅" if _p["within_fts"] else (
+                                    "💰" if _p["worth_hit"] else "⏸"
+                                ),
+                                "#": _p["priority"],
+                                "Продать": _fd["player"],
+                                "Причина": _fd["kind"],
+                                "Купить": _best["web_name"] if _best else "—",
+                                "Цена": (f"{_best['price']:.1f}m"
+                                         if _best else "—"),
+                                "xP за тур": (f"{_p['delta_per_gw']:+.2f}"
+                                              if _best else "—"),
+                                "Штраф": (f"−{_p['hit_cost']}"
+                                          if _p["hit_cost"] else "0"),
+                                "Чистыми": (f"{_p['net']:+.2f}"
+                                            if _best else "—"),
+                                "Вердикт": _verdict,
+                            })
+                        st.dataframe(
+                            pd.DataFrame(_plan_rows), width="stretch",
+                            hide_index=True,
+                        )
+                        st.caption(
+                            "✅ — укладывается в свободные трансферы · "
+                            "💰 — сверх свободных, но прирост перекрывает −4 · "
+                            "⏸ — не окупает штраф, ждёт следующего тура."
+                        )
+
+                        # --- Запреты ---
+                        _excluded = _repl.excluded_report(_cands, _cfg)
+                        if _excluded:
+                            st.caption(
+                                "Исключены из рекомендаций по твоим "
+                                "настройкам: " + ", ".join(_excluded)
+                                + " · правится в config/personal.json"
+                            )
+
+                    # --- Капитан по турам ---
+                    if _plan_section == _PLAN_SECTIONS[3] and not _cap_plan:
+                        st.info(_cap_note)
+                    elif _plan_section == _PLAN_SECTIONS[3]:
+                        st.caption(
+                            "Капитан выбирается по среднему xP, но рядом "
+                            "показан потолок (90-й процентиль): игрок с "
+                            "высоким средним и низким потолком — ловушка."
+                        )
                         st.caption(_cap_note)
                         _cap_rows = []
                         for _c in _cap_plan:
@@ -1620,152 +1697,170 @@ with tab_plan:
                                 "поставить одного капитана на весь горизонт "
                                 "и не думать об этом."
                             )
-                    else:
-                        st.info(_cap_note)
 
                     # --- Календарь ---
-                    st.subheader(f"Календарь на {_hz_gws} туров")
-                    _cal = _summary[
-                        _summary["fpl_id"].isin(
-                            [p["fpl_id"] for p in _state["players"]]
-                        )
-                    ].sort_values("xp_horizon", ascending=False)
-                    _cal_cols = [c for c in _cal.columns if c.startswith("xp_gw")]
-                    _cal_show = _cal[
-                        ["web_name", "team", "pos"] + _cal_cols + ["xp_horizon"]
-                    ].rename(columns={
-                        "web_name": "Игрок", "team": "Клуб", "pos": "Поз",
-                        "xp_horizon": "Всего",
-                    })
-                    st.dataframe(
-                        _cal_show.round(2), width="stretch", hide_index=True
-                    )
-
-                    # --- Провалы календаря и окно замены ---
-                    st.subheader("Где календарь проседает")
-                    _slumps, _slump_note = _fcal.find_slumps(
-                        _state, _per_gw, _hz_gws
-                    )
-                    st.caption(_slump_note)
-                    if _slumps:
-                        _sl_rows = []
-                        for _s in _slumps:
-                            _opps = ", ".join(
-                                f"GW{g['gw']} {'д' if g['is_home'] else 'г'}"
-                                f" {g['opp']}"
-                                for g in _s["gws"]
-                            )
-                            _sl_rows.append({
-                                "Игрок": _s["player"],
-                                "Туры": f"GW{_s['start_gw']}–{_s['end_gw']}",
-                                "Длина": _s["length"],
-                                "Норма xP": f"{_s['avg_xp']:.2f}",
-                                "Потеря": f"{_s['lost']:.2f}",
-                                "Успеть до": f"GW{_s['sell_before_gw']}",
-                                "Решение": _s["verdict"],
-                                "Матчи": _opps,
-                            })
-                        st.dataframe(
-                            pd.DataFrame(_sl_rows), width="stretch",
-                            hide_index=True,
-                        )
-
-                    _windows, _win_note = _fcal.slump_windows(
-                        _slumps, _state.get("fts")
-                    )
-                    if _windows:
-                        st.caption(_win_note)
-                        for _w in _windows:
-                            st.markdown(
-                                f"- **до GW{_w['gw']}** — "
-                                + ", ".join(_w["players"])
-                                + f" (суммарная потеря {_w['total_lost']:.2f} xP)"
-                            )
-                    else:
-                        st.info(
-                            "Серий, ради которых стоит тратить трансфер, нет. "
-                            "Календарь ровный — переждать дешевле, чем менять."
-                        )
-
-                    # Самые тяжёлые туры для команды целиком.
-                    _hard = _fcal.weakest_gameweeks(_state, _per_gw, _hz_gws)
-                    if _hard:
-                        st.markdown("**Самые тяжёлые туры для команды**")
-                        _hd_rows = []
-                        for _h in _hard:
-                            _hd_rows.append({
-                                "Тур": f"GW{_h['gw']}",
-                                "xP состава": f"{_h['total_xp']:.1f}",
-                                "К среднему": f"{_h['vs_average']:+.2f}",
-                                "Тянут вниз": ", ".join(
-                                    f"{x['player']} ({x['xp']:.1f})"
-                                    for x in _h["hardest"]
-                                ),
-                            })
-                        st.dataframe(
-                            pd.DataFrame(_hd_rows), width="stretch",
-                            hide_index=True,
-                        )
-
-                        # --- Кого купить под провальный тур ---
-                        st.subheader(
-                            f"Кем усилить GW{_hard[0]['gw']}"
-                        )
+                    # Таблица по турам остаётся на первом экране раздела:
+                    # по ней видно, откуда берутся и провалы, и провальные туры.
+                    if _plan_section == _PLAN_SECTIONS[4]:
                         st.caption(
-                            "Кандидаты оцениваются по этому туру и по "
-                            "остатку горизонта: игрок, который блеснёт "
-                            "один раз, перенесёт проблему дальше."
+                            f"xP состава по турам. Справа — провалы календаря: "
+                            f"серии, где игрок теряет относительно своей нормы."
                         )
-                        _fix, _fix_note = _sfix.best_replacement_for_week(
-                            _state, _per_gw, _hard[0]["gw"],
-                            limit=5, config=_cfg,
+                        _cal = _summary[
+                            _summary["fpl_id"].isin(
+                                [p["fpl_id"] for p in _state["players"]]
+                            )
+                        ].sort_values("xp_horizon", ascending=False)
+                        _cal_cols = [
+                            c for c in _cal.columns if c.startswith("xp_gw")
+                        ]
+                        _cal_show = _cal[
+                            ["web_name", "team", "pos"] + _cal_cols
+                            + ["xp_horizon"]
+                        ].rename(columns={
+                            "web_name": "Игрок", "team": "Клуб", "pos": "Поз",
+                            "xp_horizon": "Всего",
+                        })
+                        st.dataframe(
+                            _cal_show.round(2), width="stretch",
+                            hide_index=True,
                         )
-                        st.caption(_fix_note)
-                        if _fix:
-                            _fx_rows = [{
-                                "Игрок": x["web_name"],
-                                "Клуб": x["team"],
-                                "Поз": x["pos"],
-                                f"xP в GW{_hard[0]['gw']}": f"{x['xp_target']:.2f}",
-                                "Матч": (f"{'д' if x['is_home'] else 'г'} "
-                                         f"{x['opp']}"),
-                            } for x in _fix]
+
+                        # --- Провалы календаря и окно замены ---
+                        st.markdown("**Где календарь проседает**")
+                        st.caption(_slump_note)
+                        if _slumps:
+                            _sl_rows = []
+                            for _s in _slumps:
+                                _opps = ", ".join(
+                                    f"GW{g['gw']} "
+                                    f"{'д' if g['is_home'] else 'г'} {g['opp']}"
+                                    for g in _s["gws"]
+                                )
+                                _sl_rows.append({
+                                    "Игрок": _s["player"],
+                                    "Туры": (f"GW{_s['start_gw']}–"
+                                             f"{_s['end_gw']}"),
+                                    "Длина": _s["length"],
+                                    "Норма xP": f"{_s['avg_xp']:.2f}",
+                                    "Потеря": f"{_s['lost']:.2f}",
+                                    "Успеть до": f"GW{_s['sell_before_gw']}",
+                                    "Решение": _s["verdict"],
+                                    "Матчи": _opps,
+                                })
                             st.dataframe(
-                                pd.DataFrame(_fx_rows), width="stretch",
+                                pd.DataFrame(_sl_rows), width="stretch",
                                 hide_index=True,
                             )
 
-                    # Замены под конкретные провалы игроков.
-                    _slump_plans, _sp_note = _sfix.plan_for_slumps(
-                        _slumps, _state, _per_gw, horizon_end=next_gw + _hz_gws - 1
-                    )
-                    if _slump_plans:
-                        st.markdown("**Замена под провал календаря**")
-                        st.caption(_sp_note)
-                        for _sp in _slump_plans:
-                            _sl = _sp["slump"]
-                            st.markdown(
-                                f"_{_sl['player']}_ — GW{_sl['start_gw']}–"
-                                f"{_sl['end_gw']}, потеря {_sl['lost']:.2f} xP"
-                            )
-                            if _sp["candidates"]:
-                                _sp_rows = [{
-                                    "Купить": c["web_name"],
-                                    "Клуб": c["team"],
-                                    f"xP в GW{_sl['start_gw']}": f"{c['xp_target']:.2f}",
-                                    "Дальше": f"{c['xp_rest']:.2f}",
-                                    "Оценка": f"{c['score']:.2f}",
-                                    "Δ в туре": f"{c['delta_target']:+.2f}",
-                                } for c in _sp["candidates"]]
-                                st.dataframe(
-                                    pd.DataFrame(_sp_rows),
-                                    width="stretch", hide_index=True,
+                        _windows, _win_note = _fcal.slump_windows(
+                            _slumps, _state.get("fts")
+                        )
+                        if _windows:
+                            st.caption(_win_note)
+                            for _w in _windows:
+                                st.markdown(
+                                    f"- **до GW{_w['gw']}** — "
+                                    + ", ".join(_w["players"])
+                                    + " (суммарная потеря "
+                                    f"{_w['total_lost']:.2f} xP)"
                                 )
-                            else:
-                                st.caption(_sp["note"])
+                        else:
+                            st.info(
+                                "Серий, ради которых стоит тратить трансфер, "
+                                "нет. Календарь ровный — переждать дешевле, "
+                                "чем менять."
+                            )
+
+                        # Самые тяжёлые туры для команды целиком.
+                        if _hard:
+                            st.markdown("**Самые тяжёлые туры для команды**")
+                            _hd_rows = []
+                            for _h in _hard:
+                                _hd_rows.append({
+                                    "Тур": f"GW{_h['gw']}",
+                                    "xP состава": f"{_h['total_xp']:.1f}",
+                                    "К среднему": f"{_h['vs_average']:+.2f}",
+                                    "Тянут вниз": ", ".join(
+                                        f"{x['player']} ({x['xp']:.1f})"
+                                        for x in _h["hardest"]
+                                    ),
+                                })
+                            st.dataframe(
+                                pd.DataFrame(_hd_rows), width="stretch",
+                                hide_index=True,
+                            )
+
+                            # --- Кого купить под провальный тур ---
+                            st.markdown(
+                                f"**Кем усилить GW{_hard[0]['gw']}**"
+                            )
+                            st.caption(
+                                "Кандидаты оцениваются по этому туру и по "
+                                "остатку горизонта: игрок, который блеснёт "
+                                "один раз, перенесёт проблему дальше."
+                            )
+                            _fix, _fix_note = _sfix.best_replacement_for_week(
+                                _state, _per_gw, _hard[0]["gw"],
+                                limit=5, config=_cfg,
+                            )
+                            st.caption(_fix_note)
+                            if _fix:
+                                _fx_rows = [{
+                                    "Игрок": x["web_name"],
+                                    "Клуб": x["team"],
+                                    "Поз": x["pos"],
+                                    f"xP в GW{_hard[0]['gw']}": (
+                                        f"{x['xp_target']:.2f}"
+                                    ),
+                                    "Матч": (f"{'д' if x['is_home'] else 'г'} "
+                                             f"{x['opp']}"),
+                                } for x in _fix]
+                                st.dataframe(
+                                    pd.DataFrame(_fx_rows), width="stretch",
+                                    hide_index=True,
+                                )
+
+                        # Замены под конкретные провалы игроков.
+                        _slump_plans, _sp_note = _sfix.plan_for_slumps(
+                            _slumps, _state, _per_gw,
+                            horizon_end=next_gw + _hz_gws - 1,
+                        )
+                        if _slump_plans:
+                            st.markdown("**Замена под провал календаря**")
+                            st.caption(_sp_note)
+                            for _sp in _slump_plans:
+                                _sl = _sp["slump"]
+                                st.markdown(
+                                    f"_{_sl['player']}_ — GW{_sl['start_gw']}–"
+                                    f"{_sl['end_gw']}, потеря "
+                                    f"{_sl['lost']:.2f} xP"
+                                )
+                                if _sp["candidates"]:
+                                    _sp_rows = [{
+                                        "Купить": c["web_name"],
+                                        "Клуб": c["team"],
+                                        f"xP в GW{_sl['start_gw']}": (
+                                            f"{c['xp_target']:.2f}"
+                                        ),
+                                        "Дальше": f"{c['xp_rest']:.2f}",
+                                        "Оценка": f"{c['score']:.2f}",
+                                        "Δ в туре": f"{c['delta_target']:+.2f}",
+                                    } for c in _sp["candidates"]]
+                                    st.dataframe(
+                                        pd.DataFrame(_sp_rows),
+                                        width="stretch", hide_index=True,
+                                    )
+                                else:
+                                    st.caption(_sp["note"])
 
                     # --- Допущения ---
+                    # Последним: сначала ответ, потом оговорки к нему.
                     with st.expander("Что модель предполагает (важно понимать)"):
+                        st.caption(
+                            "Минуты и вероятности старта взяты из ближайшего "
+                            "тура — это допущение, а не прогноз травм."
+                        )
                         for _a in _hmeta.get("assumptions", []):
                             st.markdown(f"- {_a}")
                         st.caption(
