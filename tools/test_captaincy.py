@@ -1,4 +1,5 @@
-﻿import json
+import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,8 +54,18 @@ class TestDifferentials(unittest.TestCase):
 
 
 class TestDetectTargetGW(unittest.TestCase):
-    def _make_bootstrap(self, events):
+    def mkdtemp(self):
+        """Временный каталог, который удалится после теста.
+
+        Раньше каталоги копились в рабочей папке проекта: они создаются
+        под другим SID, и убрать их потом нельзя без прав администратора.
+        """
         tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        return tmp
+
+    def _make_bootstrap(self, events):
+        tmp = self.mkdtemp()
         (tmp / "latest").mkdir()
         boot = {"events": events, "elements": [], "teams": []}
         (tmp / "latest" / "bootstrap.json").write_text(json.dumps(boot), encoding="utf-8")
@@ -74,7 +85,7 @@ class TestDetectTargetGW(unittest.TestCase):
         self.assertEqual(cap._detect_target_gw(tmp), 12)
 
     def test_missing_bootstrap_raises(self):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = self.mkdtemp()
         with self.assertRaises(FileNotFoundError):
             cap._detect_target_gw(tmp)
 
@@ -85,8 +96,13 @@ class TestDetectTargetGW(unittest.TestCase):
 
 
 class TestLoadXPAndBootstrap(unittest.TestCase):
-    def _setup(self, gw=12, with_xp=True):
+    def mkdtemp(self):
         tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        return tmp
+
+    def _setup(self, gw=12, with_xp=True):
+        tmp = self.mkdtemp()
         (tmp / "latest").mkdir()
         boot = {
             "events": [{"id": gw, "is_next": True}],
@@ -123,7 +139,7 @@ class TestLoadXPAndBootstrap(unittest.TestCase):
         self.assertIn("нет xP для GW12", err)
 
     def test_missing_xp_dir(self):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = self.mkdtemp()
         (tmp / "latest").mkdir()
         (tmp / "latest" / "bootstrap.json").write_text(json.dumps({
             "events": [{"id": 12, "is_next": True}],
