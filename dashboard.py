@@ -979,12 +979,13 @@ with tab_stats:
     # «|Δ| минут», «6+ points» и «10+ points» убраны из этой вкладки: первая
     # дублирует Min. и путает, вторые — вероятности на тур, они уместны в
     # «Прогнозе», а не рядом с фактами сезона.
+    # NPxG/90, OPxA/90 и SPxA/90 живут во вкладке «Прогноз»: это качество
+    # игры на 90 минут, то есть предсказательная величина, а не факт сезона.
     _cols = [
         "web_name", "team_short", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw",
         "minutes", "expected_goals", "expected_assists",
         "goals_scored", "assists", "total_points",
-        "NPxG_per90", "OPxA_per90", "SPxA_per90",
     ]
     _names = {
         "web_name": "Имя", "team_short": "Клуб", "position": "Поз",
@@ -1016,7 +1017,7 @@ with tab_stats:
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
-    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "xG", "xA", "NPxG/90", "OPxA/90", "SPxA/90"]:
+    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "xG", "xA"]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
     # Заголовки диапазона содержат номера туров, поэтому ищем их по префиксу.
     _count_cols = [c for c in df_display.columns
@@ -1369,11 +1370,13 @@ with tab_fc:
         "web_name", "team_short", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw",
         "sq_xP_gw", "sq_p_ge_6", "sq_p_ge_10",
+        "NPxG_per90", "OPxA_per90", "SPxA_per90",
     ]
     fc_headers = [
         "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
         "Сложн. 1 GW", "Сложн. 5 GW",
         "xP", "6+ points", "10+ points",
+        "NPxG/90", "OPxA/90", "SPxA/90",
     ]
     missing_fc = [c for c in fc_cols if c not in df_fc.columns]
     if missing_fc:
@@ -1382,7 +1385,8 @@ with tab_fc:
         df_fc_disp = df_fc[fc_cols].copy()
         df_fc_disp.columns = fc_headers
         df_fc_disp["Цена"] = df_fc_disp["Цена"].apply(fmt_price)
-        for column in ["Сложн. 1 GW", "Сложн. 5 GW", "xP"]:
+        for column in ["Сложн. 1 GW", "Сложн. 5 GW", "xP",
+                       "NPxG/90", "OPxA/90", "SPxA/90"]:
             df_fc_disp[column] = pd.to_numeric(df_fc_disp[column], errors="coerce").round(2)
         for column in ["6+ points", "10+ points"]:
             df_fc_disp[column] = (
@@ -1395,6 +1399,17 @@ with tab_fc:
             "Столбцы «6+» и «10+» — вероятность набрать 6 и 10 очков и больше, %."
         )
         st.dataframe(df_fc_disp, width='stretch', hide_index=True)
+
+        # Продвинутая статистика: качество игры, а не набранные очки. Объяснение
+        # нужно прямо здесь — иначе аббревиатуры читаются как шум.
+        st.caption(
+            "**NPxG/90** — ожидаемые голы без пенальти на 90 минут: объём и "
+            "качество создаваемого, а не удача. **OPxA/90** — ожидаемые "
+            "ассисты из открытой игры на 90 минут. **SPxA/90** — ожидаемые "
+            "ассисты со стандартов (угловые, штрафные) на 90 минут. "
+            f"Пустая ячейка — нет данных MarkStats ({int(df_fc_disp['NPxG/90'].isna().sum())} "
+            f"из {len(df_fc_disp)} игроков), это не ноль."
+        )
 
     # Из чего складывается xP. Число без разложения нельзя проверить глазами:
     # непонятно, тащит ли игрока один гол или надёжный выход на поле. Здесь
