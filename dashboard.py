@@ -227,6 +227,25 @@ def percentile_ratings(team_perf: pd.DataFrame) -> pd.DataFrame:
     result["xga_pct"] = numeric(result["xGA (11v11)"]).rank(pct=True, method="average")
     result["xg_pct"] = numeric(result["xG (11v11)"]).rank(pct=True, method="average")
     return result
+# Сокращение названий клубов. Считается один раз и до вкладок: колонку
+# используют и «Статистика», и «Моя команда». Раньше она создавалась внутри
+# первой вкладки, из-за чего вкладка команды падала с KeyError 'team_short'.
+# Определён до расчёта next_opponent: там он тоже нужен.
+TEAM_SHORT = {
+    "Liverpool": "LIV", "Chelsea": "CHE", "Man City": "MCI", "Arsenal": "ARS",
+    "Man Utd": "MUN", "Tottenham": "TOT", "Newcastle": "NEW", "Aston Villa": "AVL",
+    "Brighton": "BHA", "West Ham": "WHU", "Crystal Palace": "CRY", "Bournemouth": "BOU",
+    "Fulham": "FUL", "Wolves": "WOL", "Everton": "EVE", "Brentford": "BRE",
+    "Not'tm Forest": "NFO", "Luton": "LUT", "Burnley": "BUR", "Sheffield Utd": "SHU",
+    "Leeds": "LEE", "Ipswich": "IPS", "Leicester": "LEI", "Southampton": "SOU",
+    "Hull City": "HUL", "Sunderland": "SUN", "Middlesbrough": "MID", "Norwich": "NOR",
+    "Watford": "WAT", "Stoke": "STK", "Swansea": "SWA", "Cardiff": "CAR",
+    "Spurs": "TOT", "Nott'm Forest": "NFO",
+    # Текущий состав АПЛ-2026/27: без этих строк fallback давал COV/IPS/NOT
+    "Coventry City": "COV", "Ipswich Town": "IPS", "Nottm Forest": "NFO",
+}
+
+
 
 
 def fixture_ratings(team_id: int, fixture: dict, teams: dict, perf_by_team: dict):
@@ -518,7 +537,14 @@ def load_data():
                     next_matches.append(item)
 
         if next_matches:
-            next_opponent = " + ".join(f"{m['opponent']} ({m['venue']})" for m in next_matches)
+            # Полное имя клуба нужно внутренним расчётам (markstats_team_key),
+            # но в таблицу уходит трёхбуквенный код: «Crystal Palace (A)» —
+            # 18 символов на игрока при том, что рядом уже есть «1 GW».
+            next_opponent = " + ".join(
+                f"{TEAM_SHORT.get(m['opponent'], m['opponent'][:3].upper())}"
+                f" {m['venue']}"
+                for m in next_matches
+            )
             next_fdr = sum(m["fdr"] for m in next_matches) / len(next_matches)
             attack_values = [m["attack"] for m in next_matches if m["attack"] is not None]
             defence_values = [m["defence"] for m in next_matches if m["defence"] is not None]
@@ -795,25 +821,11 @@ out_sorted = out.sort_values(sort_col, ascending=False, na_position="last")
 
 
 def fmt_price(value):
-    return "—" if pd.isna(value) else f"£{value:.1f}m"
+    # Без «£» и «m»: единица одна на всю колонку, а в FPL цена всегда в
+    # миллионах. «15.7» вместо «£15.7m» — экономия 3 символа в каждой строке.
+    return "—" if pd.isna(value) else f"{value:.1f}"
 
 
-# Сокращение названий клубов. Считается один раз и до вкладок: колонку
-# используют и «Статистика», и «Моя команда». Раньше она создавалась внутри
-# первой вкладки, из-за чего вкладка команды падала с KeyError 'team_short'.
-TEAM_SHORT = {
-    "Liverpool": "LIV", "Chelsea": "CHE", "Man City": "MCI", "Arsenal": "ARS",
-    "Man Utd": "MUN", "Tottenham": "TOT", "Newcastle": "NEW", "Aston Villa": "AVL",
-    "Brighton": "BHA", "West Ham": "WHU", "Crystal Palace": "CRY", "Bournemouth": "BOU",
-    "Fulham": "FUL", "Wolves": "WOL", "Everton": "EVE", "Brentford": "BRE",
-    "Not'tm Forest": "NFO", "Luton": "LUT", "Burnley": "BUR", "Sheffield Utd": "SHU",
-    "Leeds": "LEE", "Ipswich": "IPS", "Leicester": "LEI", "Southampton": "SOU",
-    "Hull City": "HUL", "Sunderland": "SUN", "Middlesbrough": "MID", "Norwich": "NOR",
-    "Watford": "WAT", "Stoke": "STK", "Swansea": "SWA", "Cardiff": "CAR",
-    "Spurs": "TOT", "Nott'm Forest": "NFO",
-    # Текущий состав АПЛ-2026/27: без этих строк fallback давал COV/IPS/NOT
-    "Coventry City": "COV", "Ipswich Town": "IPS", "Nottm Forest": "NFO",
-}
 out_sorted["team_short"] = out_sorted["team_name"].map(
     lambda name: TEAM_SHORT.get(name, str(name)[:3].upper())
 )
@@ -1149,7 +1161,7 @@ with tab_stats:
     # сортировку: не попала в набор — значит, сортируется как строка, где
     # «9» больше «44». Теперь числовые наборы строятся из самих данных:
     # всё, что начинается с буквы — текст, остальное — число.
-    _TEXT_HEADS = {"Имя", "Клуб", "Поз", "Соперник", "Цена"}
+    _TEXT_HEADS = {"Имя", "Клуб", "Поз", "Соперник"}
     NUMERIC_COLS = {h for h in headers if h not in _TEXT_HEADS}
     # «Min.», «Голы» и т.п. бывают и с окном туров в заголовке.
     NUMERIC_COLS |= {h for h in headers
@@ -1165,11 +1177,11 @@ with tab_stats:
     # приходилось скроллить вбок. Значения подобраны под реальный контент:
     # имя до 15 символов, клуб 3 буквы, остальное — числа.
     _COL_WIDTHS = {
-        "Имя": "150px", "Клуб": "52px", "Поз": "44px", "Цена": "62px",
-        "Соперник": "128px", "1 GW": "62px", "5 GW": "62px",
-        "xG": "52px", "xA": "52px",
+        "Имя": "150px", "Клуб": "46px", "Поз": "40px", "Цена": "50px",
+        "Соперник": "76px", "1 GW": "58px", "5 GW": "58px",
+        "xG": "50px", "xA": "50px",
     }
-    _DEFAULT_W = "74px"
+    _DEFAULT_W = "70px"
     html_code += "<colgroup>\n"
     for col in headers:
         w = _COL_WIDTHS.get(col)
