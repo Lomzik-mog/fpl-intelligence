@@ -31,7 +31,9 @@ st.markdown("""
     }
     .ms-table th {
         background: #F8FAFC;
-        padding: 12px 12px;
+        /* Было 12px по горизонтали при min-width 80px: 13 колонок давали
+           ~1200px одних отступов, и таблица уезжала за экран. */
+        padding: 10px 7px;
         text-align: left;
         font-weight: 600;
         color: #475569;
@@ -41,7 +43,7 @@ st.markdown("""
         top: 0;
         z-index: 10;
         white-space: nowrap;
-        min-width: 80px;
+        min-width: 0;
     }
     .ms-table th:last-child {
         border-right: none;
@@ -61,11 +63,12 @@ st.markdown("""
         min-width: 120px;
     }
     .ms-table td {
-        padding: 10px 12px;
+        padding: 8px 7px;
         border-bottom: 1px solid #F1F5F9;
         border-right: 1px solid #F1F5F9;
         color: #0F172A;
         font-family: 'Inter', sans-serif !important;
+        white-space: nowrap;
     }
     .ms-table td:last-child {
         border-right: none;
@@ -125,26 +128,10 @@ st.markdown("""
         border-radius: 2px;
         margin-top: 4px;
     }
-    /* Ширина колонок */
-    .ms-table th:nth-child(1), .ms-table td:nth-child(1) { min-width: 100px; width: 100px; }
-    .ms-table th:nth-child(2), .ms-table td:nth-child(2) { min-width: 120px; width: 120px; }
-    .ms-table th:nth-child(3), .ms-table td:nth-child(3) { min-width: 50px; width: 50px; }
-    .ms-table th:nth-child(4), .ms-table td:nth-child(4) { min-width: 70px; width: 70px; }
-    .ms-table th:nth-child(5), .ms-table td:nth-child(5) { min-width: 140px; width: 140px; }
-    .ms-table th:nth-child(6), .ms-table td:nth-child(6) { min-width: 90px; width: 90px; }
-    .ms-table th:nth-child(7), .ms-table td:nth-child(7) { min-width: 90px; width: 90px; }
-    .ms-table th:nth-child(8), .ms-table td:nth-child(8) { min-width: 100px; width: 100px; }
-    .ms-table th:nth-child(9), .ms-table td:nth-child(9) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(10), .ms-table td:nth-child(10) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(11), .ms-table td:nth-child(11) { min-width: 60px; width: 60px; }
-    .ms-table th:nth-child(12), .ms-table td:nth-child(12) { min-width: 70px; width: 70px; }
-    .ms-table th:nth-child(13), .ms-table td:nth-child(13) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(14), .ms-table td:nth-child(14) { min-width: 90px; width: 90px; }
-    .ms-table th:nth-child(15), .ms-table td:nth-child(15) { min-width: 90px; width: 90px; }
-    .ms-table th:nth-child(16), .ms-table td:nth-child(16) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(17), .ms-table td:nth-child(17) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(18), .ms-table td:nth-child(18) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(19), .ms-table td:nth-child(19) { min-width: 180px; width: 180px; }
+    /* Ширины колонок задаются <colgroup> при сборке таблицы. Здесь был
+       хардкод min-width на 19 позиций: в сумме 1730px при контейнере
+       1097px, поэтому таблица всегда уезжала за экран и требовала
+       горизонтального скролла. */
 
 
 </style>
@@ -989,13 +976,13 @@ with tab_stats:
     ]
     _names = {
         "web_name": "Имя", "team_short": "Клуб", "position": "Поз",
-        "price": "Цена", "next_opponent": "След. соперник(и)",
-        "fixture_difficulty": "Сложн. 1 GW", "difficulty_5gw": "Сложн. 5 GW",
+        "price": "Цена", "next_opponent": "Соперник",
+        "fixture_difficulty": "1 GW", "difficulty_5gw": "5 GW",
         "minutes": "Min.", "expected_goals": "xG",
         "expected_assists": "xA", "goals_scored": "Голы",
         "assists": "Ассисты", "total_points": "Очки",
-        "minutes_abs_diff": "|Δ| минут",
-        "sq_p_ge_6": "6+ points", "sq_p_ge_10": "10+ points",
+        "minutes_abs_diff": "|Δ| мин",
+        "sq_p_ge_6": "6+", "sq_p_ge_10": "10+",
         "NPxG_per90": "NPxG/90", "OPxA_per90": "OPxA/90",
         "SPxA_per90": "SPxA/90",
         # NaN в xG/xA — это "нет продвинутой статистики", а не ноль.
@@ -1005,7 +992,7 @@ with tab_stats:
     if _use_range:
         _lo, _hi = gw_range
         for _season, (_rng, _label) in _SEASON_TO_RANGE.items():
-            _names[_rng] = f"{_label} GW{_lo}–{_hi}"
+            _names[_rng] = f"{_label} {_lo}–{_hi}"
         display_columns = [
             _SEASON_TO_RANGE[c][0] if c in _SEASON_TO_RANGE else c
             for c in _cols
@@ -1017,12 +1004,12 @@ with tab_stats:
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
-    for column in ["Сложн. 1 GW", "Сложн. 5 GW", "xG", "xA"]:
+    for column in ["1 GW", "5 GW", "xG", "xA"]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
     # Заголовки диапазона содержат номера туров, поэтому ищем их по префиксу.
     _count_cols = [c for c in df_display.columns
                    if c in ("Голы", "Ассисты", "Очки")
-                   or c.startswith(("Голы GW", "Ассисты GW", "Очки GW"))]
+                   or c.startswith(("Голы ", "Ассисты ", "Очки "))]
     for column in _count_cols:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").fillna(0).astype(int)
     st.markdown(f"<h2 style='margin-bottom: 16px;'>📊 Игроки на GW {next_gw}</h2>", unsafe_allow_html=True)
@@ -1050,7 +1037,9 @@ with tab_stats:
     }
     .ms-table th {
         background: #F8FAFC;
-        padding: 12px 12px;
+        /* Было 12px по горизонтали при min-width 80px: 13 колонок давали
+           ~1200px одних отступов, и таблица уезжала за экран. */
+        padding: 10px 7px;
         text-align: left;
         font-weight: 600;
         color: #475569;
@@ -1060,7 +1049,7 @@ with tab_stats:
         top: 0;
         z-index: 10;
         white-space: nowrap;
-        min-width: 80px;
+        min-width: 0;
     }
     .ms-table th:last-child {
         border-right: none;
@@ -1080,11 +1069,12 @@ with tab_stats:
         min-width: 120px;
     }
     .ms-table td {
-        padding: 10px 12px;
+        padding: 8px 7px;
         border-bottom: 1px solid #F1F5F9;
         border-right: 1px solid #F1F5F9;
         color: #0F172A;
         font-family: 'Inter', sans-serif !important;
+        white-space: nowrap;
     }
     .ms-table td:last-child {
         border-right: none;
@@ -1141,26 +1131,10 @@ with tab_stats:
         border-radius: 2px;
         margin-top: 4px;
     }
-    /* Ширина колонок */
-    .ms-table th:nth-child(1), .ms-table td:nth-child(1) { min-width: 100px; width: 100px; }
-    .ms-table th:nth-child(2), .ms-table td:nth-child(2) { min-width: 120px; width: 120px; }
-    .ms-table th:nth-child(3), .ms-table td:nth-child(3) { min-width: 50px; width: 50px; }
-    .ms-table th:nth-child(4), .ms-table td:nth-child(4) { min-width: 70px; width: 70px; }
-    .ms-table th:nth-child(5), .ms-table td:nth-child(5) { min-width: 140px; width: 140px; }
-    .ms-table th:nth-child(6), .ms-table td:nth-child(6) { min-width: 90px; width: 90px; }
-    .ms-table th:nth-child(7), .ms-table td:nth-child(7) { min-width: 90px; width: 90px; }
-    .ms-table th:nth-child(8), .ms-table td:nth-child(8) { min-width: 100px; width: 100px; }
-    .ms-table th:nth-child(9), .ms-table td:nth-child(9) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(10), .ms-table td:nth-child(10) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(11), .ms-table td:nth-child(11) { min-width: 60px; width: 60px; }
-    .ms-table th:nth-child(12), .ms-table td:nth-child(12) { min-width: 70px; width: 70px; }
-    .ms-table th:nth-child(13), .ms-table td:nth-child(13) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(14), .ms-table td:nth-child(14) { min-width: 90px; width: 90px; }
-    .ms-table th:nth-child(15), .ms-table td:nth-child(15) { min-width: 90px; width: 90px; }
-    .ms-table th:nth-child(16), .ms-table td:nth-child(16) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(17), .ms-table td:nth-child(17) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(18), .ms-table td:nth-child(18) { min-width: 80px; width: 80px; }
-    .ms-table th:nth-child(19), .ms-table td:nth-child(19) { min-width: 180px; width: 180px; }
+    /* Ширины колонок задаются <colgroup> при сборке таблицы. Здесь был
+       хардкод min-width на 19 позиций: в сумме 1730px при контейнере
+       1097px, поэтому таблица всегда уезжала за экран и требовала
+       горизонтального скролла. */
 
 
     </style>
@@ -1168,19 +1142,43 @@ with tab_stats:
     html_code = MS_CSS + """
     <div class="ms-table-container">
     <table class="ms-table">
-    <thead>
-    <tr>
     """
     
-    # Заголовки
-    NUMERIC_COLS = {"Цена", "Сложн. 1 GW", "Сложн. 5 GW", "Min.", "Минуты", "xG", "xA", "Голы", "Ассисты", "Очки", "|Δ| минут", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
-    # Колонки диапазона называются «Голы GW10–13» и т.п. — без этого они
-    # сортировались как строки: «9» < «10» < «89» лексикографически.
-    for _h in headers:
-        if _h.startswith(("Голы GW", "Ассисты GW", "Очки GW", "Min. GW")):
-            NUMERIC_COLS.add(_h)
-    SPARK_COLS = {"Сложн. 1 GW", "Сложн. 5 GW", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
-    MAX_VALS = {"Сложн. 1 GW": 4.0, "Сложн. 5 GW": 4.0, "6+ points": 50, "10+ points": 20, "NPxG/90": 0.70, "OPxA/90": 0.40, "SPxA/90": 0.16}
+    # Заголовки.
+    # Раньше это был хардкод списка заголовков, и каждая новая колонка ломала
+    # сортировку: не попала в набор — значит, сортируется как строка, где
+    # «9» больше «44». Теперь числовые наборы строятся из самих данных:
+    # всё, что начинается с буквы — текст, остальное — число.
+    _TEXT_HEADS = {"Имя", "Клуб", "Поз", "Соперник", "Цена"}
+    NUMERIC_COLS = {h for h in headers if h not in _TEXT_HEADS}
+    # «Min.», «Голы» и т.п. бывают и с окном туров в заголовке.
+    NUMERIC_COLS |= {h for h in headers
+                     if h.startswith(("Min.", "Голы", "Ассисты", "Очки"))}
+    SPARK_COLS = {h for h in headers
+                  if h in ("1 GW", "5 GW", "6+", "10+",
+                           "NPxG/90", "OPxA/90", "SPxA/90")}
+    MAX_VALS = {"1 GW": 4.0, "5 GW": 4.0, "6+": 50, "10+": 20,
+                "NPxG/90": 0.70, "OPxA/90": 0.40, "SPxA/90": 0.16}
+
+    # Ширины колонок задаются явно. Без этого браузер раздаёт место по
+    # содержимому, и 13 колонок давали 1385px против 1097px контейнера —
+    # приходилось скроллить вбок. Значения подобраны под реальный контент:
+    # имя до 15 символов, клуб 3 буквы, остальное — числа.
+    _COL_WIDTHS = {
+        "Имя": "150px", "Клуб": "52px", "Поз": "44px", "Цена": "62px",
+        "Соперник": "128px", "1 GW": "62px", "5 GW": "62px",
+        "xG": "52px", "xA": "52px",
+    }
+    _DEFAULT_W = "74px"
+    html_code += "<colgroup>\n"
+    for col in headers:
+        w = _COL_WIDTHS.get(col)
+        if w is None:
+            # Колонки с окном туров: «Min. 8–11», «Голы 8–11» и т.п.
+            w = "86px" if col.startswith("Min.") else _DEFAULT_W
+        html_code += f'<col style="width:{w}">\n'
+    html_code += "</colgroup>\n"
+    html_code += "<thead>\n<tr>\n"
 
     for i, col in enumerate(headers):
         sticky_class = ""
@@ -1227,7 +1225,7 @@ with tab_stats:
                     num_val = float(val) if val != "—" else 0
                     pct = min(100, max(6, (num_val / max_val) * 100))
                     # Цветовая логика: для сложности - инвертированная (меньше = лучше)
-                    if col in ["Сложн. 1 GW", "Сложн. 5 GW"]:
+                    if col in ("1 GW", "5 GW"):
                         if num_val <= 2.0:
                             bar_color = "#10B981"  # зелёный (хорошо)
                         elif num_val <= 3.0:
@@ -1244,9 +1242,9 @@ with tab_stats:
                             bar_color = "#F59E0B"  # жёлтый (средне)
                         else:
                             bar_color = "#EF4444"  # красный (плохо)
-                    # Для Сложн. 5 GW добавляем data-calendar
+                    # Для колонки 5 GW добавляем data-calendar
                     calendar_attr = ""
-                    if col == "Сложн. 5 GW" and row_idx < len(opponents_data):
+                    if col == "5 GW" and row_idx < len(opponents_data):
                         calendar_attr = f' data-calendar="{opponents_data[row_idx]}" style="cursor: pointer;"'
                     html_code += f'<td class="{sticky_class} {mono_class} {spark_class}" data-value="{num_val}"{calendar_attr}>{val}<div class="spark-bar" style="width: {pct}%; background: {bar_color}"></div></td>\n'
                 except (ValueError, TypeError):
@@ -1373,9 +1371,9 @@ with tab_fc:
         "NPxG_per90", "OPxA_per90", "SPxA_per90",
     ]
     fc_headers = [
-        "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
-        "Сложн. 1 GW", "Сложн. 5 GW",
-        "xP", "6+ points", "10+ points",
+        "Имя", "Клуб", "Поз", "Цена", "Соперник",
+        "1 GW", "5 GW",
+        "xP", "6+", "10+",
         "NPxG/90", "OPxA/90", "SPxA/90",
     ]
     missing_fc = [c for c in fc_cols if c not in df_fc.columns]
@@ -1385,10 +1383,10 @@ with tab_fc:
         df_fc_disp = df_fc[fc_cols].copy()
         df_fc_disp.columns = fc_headers
         df_fc_disp["Цена"] = df_fc_disp["Цена"].apply(fmt_price)
-        for column in ["Сложн. 1 GW", "Сложн. 5 GW", "xP",
+        for column in ["1 GW", "5 GW", "xP",
                        "NPxG/90", "OPxA/90", "SPxA/90"]:
             df_fc_disp[column] = pd.to_numeric(df_fc_disp[column], errors="coerce").round(2)
-        for column in ["6+ points", "10+ points"]:
+        for column in ["6+", "10+"]:
             df_fc_disp[column] = (
                 pd.to_numeric(df_fc_disp[column], errors="coerce") * 100.0
             ).round(1)
@@ -1396,7 +1394,9 @@ with tab_fc:
         df_fc_disp = df_fc_disp.sort_values("xP", ascending=False, na_position="last")
         st.caption(
             f"xP — ожидаемые очки Sideline Quant на GW {next_gw}. "
-            "Столбцы «6+» и «10+» — вероятность набрать 6 и 10 очков и больше, %."
+            "«1 GW» и «5 GW» — сложность ближайшего соперника и следующих "
+            "пяти туров (меньше = легче). «6+» и «10+» — вероятность набрать "
+            "6 и 10 очков и больше, %."
         )
         st.dataframe(df_fc_disp, width='stretch', hide_index=True)
 
@@ -2223,19 +2223,19 @@ with tab_team:
                         "fixture_difficulty", "difficulty_5gw",
                     ]].copy()
                     pick_display.columns = [
-                        "Позиция в заявке", "Роль", "Игрок", "Клуб", "Поз", "C", "VC",
-                        "Цена", "Min.", "Наша модель: минуты GW", "Наш шанс старта / матч %",
-                        "SQ минуты GW", "Δ минут (наша − SQ)", "Согласие моделей", "SQ шанс старта / матч %", "SQ xP GW",
-                        "6+ points", "10+ points", "Надёжность минут",
-                        "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
+                        "Поз. в заявке", "Роль", "Игрок", "Клуб", "Поз", "C", "VC",
+                        "Цена", "Min.", "Наши мин. GW", "Наш старт %",
+                        "SQ мин. GW", "Δ мин.", "Согласие", "SQ старт %", "SQ xP",
+                        "6+", "10+", "Надёжн.",
+                        "EP Next", "1 GW", "5 GW",
                     ]
                     pick_display["Цена"] = pick_display["Цена"].apply(fmt_price)
                     for column in [
-                        "Наша модель: минуты GW", "Наш шанс старта / матч %", "SQ минуты GW",
-                        "Δ минут (наша − SQ)", "SQ xP GW", "FPL EP Next", "Сложн. 1 GW", "Сложн. 5 GW",
+                        "Наши мин. GW", "Наш старт %", "SQ мин. GW",
+                        "Δ мин.", "SQ xP", "EP Next", "1 GW", "5 GW",
                     ]:
                         pick_display[column] = pd.to_numeric(pick_display[column], errors="coerce").round(2)
-                    for column in ["SQ шанс старта / матч %", "6+ points", "10+ points"]:
+                    for column in ["SQ старт %", "6+", "10+"]:
                         pick_display[column] = (pd.to_numeric(pick_display[column], errors="coerce") * 100.0).round(1)
                     st.dataframe(pick_display, width='stretch', hide_index=True)
 
