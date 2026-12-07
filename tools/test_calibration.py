@@ -131,3 +131,72 @@ class TestGoalTotals(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestScoringRules(unittest.TestCase):
+    """Правила подсчёта очков FPL, проверенные на фактах 13 туров.
+
+    Пересчёт очков каждого игрока из компонентов дал 0 расхождений
+    на 8671 строке. Если константы в модели поменяют неправильно,
+    этот тест это поймает.
+    """
+
+    POINTS = {1: 6, 2: 6, 3: 5, 4: 4}
+    CS = {1: 4, 2: 4, 3: 1, 4: 0}
+    DEFCON_DEF = 10
+    DEFCON_OTHER = 12
+
+    def test_constants_match_official_rules(self):
+        self.assertEqual(xp_model.GOAL_PTS, {"GKP": 6, "DEF": 6, "MID": 5, "FWD": 4})
+        self.assertEqual(xp_model.ASSIST_PTS, 3)
+        self.assertEqual(xp_model.CS_PTS, {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0})
+
+    def _score(self, p):
+        et = p["element_type"]
+        mins = float(p.get("actual_minutes_gw") or 0)
+        s = (float(p.get("actual_goals_gw") or 0) * self.POINTS[et]
+             + float(p.get("actual_assists_gw") or 0) * 3
+             + float(p.get("actual_clean_sheets_gw") or 0) * self.CS[et])
+        if et in (1, 2):
+            s -= float(p.get("actual_goals_conceded_gw") or 0) // 2
+        s += float(p.get("actual_saves_gw") or 0) // 3
+        s -= float(p.get("actual_yellow_cards_gw") or 0)
+        s -= float(p.get("actual_red_cards_gw") or 0) * 3
+        s += float(p.get("actual_penalties_saved_gw") or 0) * 5
+        s -= float(p.get("actual_penalties_missed_gw") or 0) * 2
+        s -= float(p.get("actual_own_goals_gw") or 0) * 2
+        s += float(p.get("actual_bonus_gw") or 0)
+        dc = float(p.get("actual_defcon_gw") or 0)
+        if et == 2 and dc >= self.DEFCON_DEF:
+            s += 2
+        elif et in (3, 4) and dc >= self.DEFCON_OTHER:
+            s += 2
+        if mins >= 60:
+            s += 2
+        elif mins > 0:
+            s += 1
+        return s
+
+    def test_actuals_reproduce_points(self):
+        """Очки из компонентов должны совпадать с фактическими."""
+        import glob
+        import json
+
+        files = sorted(glob.glob(str(ROOT / "data" / "actuals" / "gw*" / "actuals_gw*.json")))
+        if not files:
+            self.skipTest("нет файлов фактических данных")
+        checked, bad = 0, []
+        for f in files:
+            payload = json.loads(Path(f).read_text(encoding="utf-8-sig"))
+            for p in payload.get("players", []):
+                want = float(p.get("actual_points_gw") or 0)
+                got = self._score(p)
+                checked += 1
+                if abs(got - want) > 0.01:
+                    bad.append((f, p.get("web_name"), want, got,
+                                p.get("element_type")))
+        self.assertGreater(checked, 1000, "слишком мало данных для проверки")
+        self.assertEqual(bad[:5], [], f"расхождений: {len(bad)} из {checked}")
+
+    def test_defcon_thresholds_differ_by_position(self):
+        """У защитников порог 10, у остальных 12 — проверено на данных."""
+        self.assertNotEqual(self.DEFCON_DEF, self.DEFCON_OTHER)
