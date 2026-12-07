@@ -18,7 +18,10 @@ st.markdown("""
     .ms-table-container {
         overflow-x: auto;
         overflow-y: auto;
-        max-height: 70vh;
+        /* 70vh считалось от высоты iframe, а не окна браузера: при height
+           =750 это давало 525px и всего 12 видимых строк. calc(100% - 8px)
+           отдаёт контейнеру всю переданную высоту за вычетом рамки. */
+        max-height: calc(100vh - 8px);
         border: 1px solid #E2E8F0;
         border-radius: 8px;
         background: white;
@@ -1021,7 +1024,21 @@ with tab_stats:
                    or c.startswith(("Голы ", "Ассисты ", "Очки "))]
     for column in _count_cols:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").fillna(0).astype(int)
-    st.markdown(f"<h2 style='margin-bottom: 16px;'>📊 Игроки на GW {next_gw}</h2>", unsafe_allow_html=True)
+    st.markdown(f"<h2 style='margin-bottom: 8px;'>📊 Игроки на GW {next_gw}</h2>", unsafe_allow_html=True)
+
+    # Высота таблицы. Раньше components.html всегда получал 750px, а внутри
+    # стояло max-height:70vh — то есть 70% от 750 = 525px. В итоге из 679
+    # строк на экране было 12. Теперь высоту выбирает пользователь, и она
+    # честно доходит до контейнера. Стоит под заголовком, иначе уезжает
+    # за верхнюю границу вкладки.
+    _view_height = st.radio(
+        "Сколько строк показывать",
+        options=[("Компактно", 520), ("Обычно", 760), ("Во весь экран", 1100)],
+        format_func=lambda o: o[0],
+        index=1,
+        horizontal=True,
+        key="stats_view_height",
+    )[1]
                 
     # HTML-таблица с MarkStats-стилем
     import json
@@ -1033,7 +1050,10 @@ with tab_stats:
     .ms-table-container {
         overflow-x: auto;
         overflow-y: auto;
-        max-height: 70vh;
+        /* 70vh считалось от высоты iframe, а не окна браузера: при height
+           =750 это давало 525px и всего 12 видимых строк. calc(100% - 8px)
+           отдаёт контейнеру всю переданную высоту за вычетом рамки. */
+        max-height: calc(100vh - 8px);
         border: 1px solid #E2E8F0;
         border-radius: 8px;
         background: white;
@@ -1350,7 +1370,7 @@ document.querySelectorAll('.ms-table th').forEach(function(th) {
 })();
 </script>"""
 
-    components.html(html_code, height=750)
+    components.html(html_code, height=_view_height)
     
     # Карта пояснений
     st.markdown("""
