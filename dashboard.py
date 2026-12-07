@@ -961,37 +961,66 @@ tab_stats, tab_fc, tab_plan, tab_team = st.tabs([
 
 with tab_stats:
     df_work = out_sorted
-    display_columns = [
+
+    # Пары «колонка в данных → заголовок». Диапазон GW подменяет сезонные
+    # цифры на суммы за окно, а не дописывает их сбоку: иначе «Голы» остаются
+    # сезонными при любом окне, и фильтр выглядит сломанным.
+    # Диапазон подменяет только счётные колонки (минуты, голы, ассисты,
+    # очки). xG и xA — продвинутая статистика MarkStats за сезон, у неё нет
+    # разбивки по турам в архиве FPL Live, поэтому её оставляем как есть.
+    _SEASON_TO_RANGE = {
+        "minutes": ("minutes_range", "Min."),
+        "goals_scored": ("goals_range", "Голы"),
+        "assists": ("assists_range", "Ассисты"),
+        "total_points": ("points_range", "Очки"),
+    }
+    _use_range = "minutes_range" in df_work.columns and gw_range is not None
+
+    _cols = [
         "web_name", "team_short", "position", "price", "next_opponent",
         "fixture_difficulty", "difficulty_5gw",
-        "minutes", "expected_goals", "expected_assists", "goals_scored", "assists",
-        "total_points", "minutes_abs_diff",
+        "minutes", "expected_goals", "expected_assists",
+        "goals_scored", "assists", "total_points", "minutes_abs_diff",
         "sq_p_ge_6", "sq_p_ge_10",
         "NPxG_per90", "OPxA_per90", "SPxA_per90",
     ]
-    headers = [
-        "Имя", "Клуб", "Поз", "Цена", "След. соперник(и)",
-        "Сложн. 1 GW", "Сложн. 5 GW",
-        "Min.", "xG", "xA", "Голы", "Ассисты",
-        "Очки", "|Δ| минут",
-        "6+ points", "10+ points",
-        "NPxG/90", "OPxA/90", "SPxA/90",
-    ]
-    # Если в сайдбаре выбран диапазон, рядом с сезонными цифрами появляются
-    # суммы именно за эти туры. Название колонки говорит, за что она.
-    if "minutes_range" in df_work.columns:
-        display_columns = display_columns + ["minutes_range", "points_range"]
-        headers = headers + [
-            f"Min. GW{gw_range[0]}–{gw_range[1]}",
-            f"Очки GW{gw_range[0]}–{gw_range[1]}",
+    _names = {
+        "web_name": "Имя", "team_short": "Клуб", "position": "Поз",
+        "price": "Цена", "next_opponent": "След. соперник(и)",
+        "fixture_difficulty": "Сложн. 1 GW", "difficulty_5gw": "Сложн. 5 GW",
+        "minutes": "Min.", "expected_goals": "xG",
+        "expected_assists": "xA", "goals_scored": "Голы",
+        "assists": "Ассисты", "total_points": "Очки",
+        "minutes_abs_diff": "|Δ| минут",
+        "sq_p_ge_6": "6+ points", "sq_p_ge_10": "10+ points",
+        "NPxG_per90": "NPxG/90", "OPxA_per90": "OPxA/90",
+        "SPxA_per90": "SPxA/90",
+        # NaN в xG/xA — это "нет продвинутой статистики", а не ноль.
+        "goals_range": "Голы", "assists_range": "Ассисты",
+        "minutes_range": "Min.", "points_range": "Очки",
+    }
+    if _use_range:
+        _lo, _hi = gw_range
+        for _season, (_rng, _label) in _SEASON_TO_RANGE.items():
+            _names[_rng] = f"{_label} GW{_lo}–{_hi}"
+        display_columns = [
+            _SEASON_TO_RANGE[c][0] if c in _SEASON_TO_RANGE else c
+            for c in _cols
         ]
+    else:
+        display_columns = list(_cols)
+    headers = [_names[c] for c in display_columns]
 
     df_display = df_work[display_columns].copy()
     df_display.columns = headers
     df_display["Цена"] = df_display["Цена"].apply(fmt_price)
     for column in ["Сложн. 1 GW", "Сложн. 5 GW", "|Δ| минут", "xG", "xA", "NPxG/90", "OPxA/90", "SPxA/90"]:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").round(2)
-    for column in ["Голы", "Ассисты", "Очки"]:
+    # Заголовки диапазона содержат номера туров, поэтому ищем их по префиксу.
+    _count_cols = [c for c in df_display.columns
+                   if c in ("Голы", "Ассисты", "Очки")
+                   or c.startswith(("Голы GW", "Ассисты GW", "Очки GW"))]
+    for column in _count_cols:
         df_display[column] = pd.to_numeric(df_display[column], errors="coerce").fillna(0).astype(int)
     for column in ["6+ points", "10+ points"]:
         df_display[column] = (pd.to_numeric(df_display[column], errors="coerce") * 100.0).round(1)
@@ -1143,7 +1172,12 @@ with tab_stats:
     """
     
     # Заголовки
-    NUMERIC_COLS = {"Цена", "Сложн. 1 GW", "Сложн. 5 GW", "Min.", "xG", "xA", "Голы", "Ассисты", "Очки", "|Δ| минут", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
+    NUMERIC_COLS = {"Цена", "Сложн. 1 GW", "Сложн. 5 GW", "Min.", "Минуты", "xG", "xA", "Голы", "Ассисты", "Очки", "|Δ| минут", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
+    # Колонки диапазона называются «Голы GW10–13» и т.п. — без этого они
+    # сортировались как строки: «9» < «10» < «89» лексикографически.
+    for _h in headers:
+        if _h.startswith(("Голы GW", "Ассисты GW", "Очки GW", "Min. GW")):
+            NUMERIC_COLS.add(_h)
     SPARK_COLS = {"Сложн. 1 GW", "Сложн. 5 GW", "6+ points", "10+ points", "NPxG/90", "OPxA/90", "SPxA/90"}
     MAX_VALS = {"Сложн. 1 GW": 4.0, "Сложн. 5 GW": 4.0, "6+ points": 50, "10+ points": 20, "NPxG/90": 0.70, "OPxA/90": 0.40, "SPxA/90": 0.16}
 
@@ -1181,6 +1215,9 @@ with tab_stats:
                 raw = float(str(val).replace("£", "").replace("m", "").replace("%", "").replace("—", "").strip())
             except (ValueError, TypeError):
                 raw = val
+            if isinstance(raw, float) and pd.isna(raw):
+                # Пустая ячейка не должна сортироваться как строка «nan».
+                raw = -1e9
 
             if col in SPARK_COLS:
                 spark_class = "spark-cell"
