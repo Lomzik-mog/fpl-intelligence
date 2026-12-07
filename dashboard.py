@@ -1154,6 +1154,7 @@ with tab_plan:
         from tools import weaknesses as _weak
         from tools import replacements as _repl
         from tools import personal_config as _pcfg
+        from tools import captain as _cap
 
         _cfg = _pcfg.load_config(ROOT / "config" / "personal.json")
         _hz_gws = int(_cfg.get("horizon_gws") or 5)
@@ -1342,6 +1343,49 @@ with tab_plan:
                             + ", ".join(_excluded)
                             + " · правится в config/personal.json"
                         )
+
+                    # --- Капитан по турам ---
+                    st.subheader("Капитан на каждый тур")
+                    _cap_plan, _cap_note = _cap.build_captain_plan(
+                        _state, _per_gw, _hz_gws, _cfg
+                    )
+                    if _cap_plan:
+                        st.caption(_cap_note)
+                        _cap_rows = []
+                        for _c in _cap_plan:
+                            _cap_rows.append({
+                                "Тур": f"GW{_c['gw']}",
+                                "Капитан": _c["captain"],
+                                "xP": f"{_c['captain_xp']:.2f}",
+                                "Вице": _c["vice"] or "—",
+                                "xP вице": (f"{_c['vice_xp']:.2f}"
+                                            if _c["vice_xp"] else "—"),
+                                "Разрыв": f"{_c['gap']:.2f}",
+                                "Уверенность": _c["confidence"],
+                                "Почему": _c["reason"],
+                            })
+                        st.dataframe(
+                            pd.DataFrame(_cap_rows), width="stretch",
+                            hide_index=True,
+                        )
+                        _cap_sum = _cap.captain_summary(_cap_plan)
+                        _cc1, _cc2, _cc3 = st.columns(3)
+                        _cc1.metric("Капитан за горизонт",
+                                    f"{_cap_sum['rotating_total']:.1f}")
+                        _cc2.metric(
+                            f"Один капитан ({_cap_sum['fixed_best']})",
+                            f"{_cap_sum['fixed_total']:.1f}",
+                        )
+                        _cc3.metric("Выигрыш ротации",
+                                    f"{_cap_sum['gain']:+.2f}")
+                        if _cap_sum["gain"] <= 0.5:
+                            st.caption(
+                                "Ротация почти ничего не даёт — можно "
+                                "поставить одного капитана на весь горизонт "
+                                "и не думать об этом."
+                            )
+                    else:
+                        st.info(_cap_note)
 
                     # --- Календарь ---
                     st.subheader(f"Календарь на {_hz_gws} туров")
