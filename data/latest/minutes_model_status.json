@@ -1,7 +1,7 @@
 {
   "model_version": "minutes-v0.1",
-  "generated_at_utc": "2026-12-12T05:28:01.046345+00:00",
-  "target_gw": 15,
+  "generated_at_utc": "2026-12-13T04:04:18.908551+00:00",
+  "target_gw": 16,
   "lookback_team_fixtures": 5,
   "finished_gws_considered": [
     1,
@@ -51,7 +51,7 @@
   ],
   "live_history_files_available": 14,
   "live_history_errors": [],
-  "players_total": 679,
+  "players_total": 682,
   "players_with_minutes_projection": 679,
   "players_with_recent_live_history": 679,
   "note": "Экспериментальная эвристика, не обученная и не откалиброванная модель. Сезонная база делит накопленные минуты на число завершённых матчей текущего клуба; переходы игроков между клубами внутри сезона могут искажать эту базу. Double Gameweek делится на средние минуты на матч по live GW."
