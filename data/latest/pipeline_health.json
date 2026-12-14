@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at_utc": "2026-12-13T19:46:39Z",
+ "generated_at_utc": "2026-12-14T00:03:04Z",
  "ok": true,
  "problems": [],
  "checks": {
@@ -15,9 +15,9 @@
   "last_snapshot_age_hours": 0.0,
   "next_gw_snapshot": true,
   "next_gw_xp_file": true,
-  "next_gw_xp_fill_ratio": 0.9956,
+  "next_gw_xp_fill_ratio": 0.9941,
   "sideline_quant_gw": 16,
-  "sideline_quant_age_hours": 16.27,
+  "sideline_quant_age_hours": 20.54,
   "sideline_quant_status": "unchanged",
   "ready_gws": [
    1,
