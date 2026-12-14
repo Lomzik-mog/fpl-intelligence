@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at_utc": "2026-12-14T01:12:34Z",
+ "generated_at_utc": "2026-12-14T03:30:15Z",
  "ok": true,
  "problems": [],
  "checks": {
@@ -17,7 +17,7 @@
   "next_gw_xp_file": true,
   "next_gw_xp_fill_ratio": 0.9941,
   "sideline_quant_gw": 16,
-  "sideline_quant_age_hours": 21.7,
+  "sideline_quant_age_hours": 23.99,
   "sideline_quant_status": "unchanged",
   "ready_gws": [
    1,
