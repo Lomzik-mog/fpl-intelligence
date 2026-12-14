@@ -5006,11 +5006,11 @@ Date,Team,League,Rating
 2026-12-14,Brentford,England-Premier-League,0.71
 2026-12-14,Newcastle,England-Premier-League,0.70
 2026-12-14,Roma,Italy-Serie-A,0.70
-2026-12-14,Como,Italy-Serie-A,0.70
 2026-12-14,Aston Villa,England-Premier-League,0.69
+2026-12-14,Como,Italy-Serie-A,0.69
 2026-12-14,Atletico,Spain-LaLiga,0.67
 2026-12-14,Man Utd,England-Premier-League,0.67
-2026-12-14,Juventus,Italy-Serie-A,0.66
+2026-12-14,Juventus,Italy-Serie-A,0.65
 2026-12-14,Dortmund,Germany-Bundesliga,0.60
 2026-12-14,Leeds,England-Premier-League,0.60
 2026-12-14,Spurs,England-Premier-League,0.57
@@ -5027,7 +5027,7 @@ Date,Team,League,Rating
 2026-12-14,Stuttgart,Germany-Bundesliga,0.36
 2026-12-14,C. Palace,England-Premier-League,0.35
 2026-12-14,Bologna,Italy-Serie-A,0.33
-2026-12-14,Lazio,Italy-Serie-A,0.30
+2026-12-14,Lazio,Italy-Serie-A,0.29
 2026-12-14,Betis,Spain-LaLiga,0.28
 2026-12-14,Lens,France-Ligue-1,0.26
 2026-12-14,Sunderland,England-Premier-League,0.24
@@ -5054,7 +5054,7 @@ Date,Team,League,Rating
 2026-12-14,Toulouse,France-Ligue-1,-0.03
 2026-12-14,Espanyol,Spain-LaLiga,-0.07
 2026-12-14,Elversberg,Germany-Bundesliga,-0.08
-2026-12-14,Coventry,England-Premier-League,-0.08
+2026-12-14,Coventry,England-Premier-League,-0.09
 2026-12-14,Strasbourg,France-Ligue-1,-0.09
 2026-12-14,Torino,Italy-Serie-A,-0.10
 2026-12-14,Getafe,Spain-LaLiga,-0.10
@@ -5085,7 +5085,7 @@ Date,Team,League,Rating
 2026-12-14,Schalke,Germany-Bundesliga,-0.42
 2026-12-14,Auxerre,France-Ligue-1,-0.46
 2026-12-14,Le Havre,France-Ligue-1,-0.50
-2026-12-14,Malaga,Spain-LaLiga,-0.66
+2026-12-14,Malaga,Spain-LaLiga,-0.67
 2026-12-14,Angers,France-Ligue-1,-0.70
 2026-12-15,Arsenal,England-Premier-League,1.46
 2026-12-15,Barcelona,Spain-LaLiga,1.41
@@ -5102,11 +5102,11 @@ Date,Team,League,Rating
 2026-12-15,Brentford,England-Premier-League,0.71
 2026-12-15,Newcastle,England-Premier-League,0.70
 2026-12-15,Roma,Italy-Serie-A,0.70
-2026-12-15,Como,Italy-Serie-A,0.70
 2026-12-15,Aston Villa,England-Premier-League,0.69
+2026-12-15,Como,Italy-Serie-A,0.69
 2026-12-15,Atletico,Spain-LaLiga,0.67
 2026-12-15,Man Utd,England-Premier-League,0.67
-2026-12-15,Juventus,Italy-Serie-A,0.66
+2026-12-15,Juventus,Italy-Serie-A,0.65
 2026-12-15,Dortmund,Germany-Bundesliga,0.60
 2026-12-15,Leeds,England-Premier-League,0.60
 2026-12-15,Spurs,England-Premier-League,0.57
@@ -5123,7 +5123,7 @@ Date,Team,League,Rating
 2026-12-15,Stuttgart,Germany-Bundesliga,0.36
 2026-12-15,C. Palace,England-Premier-League,0.34
 2026-12-15,Bologna,Italy-Serie-A,0.33
-2026-12-15,Lazio,Italy-Serie-A,0.30
+2026-12-15,Lazio,Italy-Serie-A,0.29
 2026-12-15,Betis,Spain-LaLiga,0.28
 2026-12-15,Lens,France-Ligue-1,0.26
 2026-12-15,Sunderland,England-Premier-League,0.24
@@ -5150,7 +5150,7 @@ Date,Team,League,Rating
 2026-12-15,Toulouse,France-Ligue-1,-0.03
 2026-12-15,Espanyol,Spain-LaLiga,-0.07
 2026-12-15,Elversberg,Germany-Bundesliga,-0.08
-2026-12-15,Coventry,England-Premier-League,-0.08
+2026-12-15,Coventry,England-Premier-League,-0.09
 2026-12-15,Strasbourg,France-Ligue-1,-0.09
 2026-12-15,Torino,Italy-Serie-A,-0.10
 2026-12-15,Getafe,Spain-LaLiga,-0.10
@@ -5181,5 +5181,5 @@ Date,Team,League,Rating
 2026-12-15,Schalke,Germany-Bundesliga,-0.42
 2026-12-15,Auxerre,France-Ligue-1,-0.46
 2026-12-15,Le Havre,France-Ligue-1,-0.50
-2026-12-15,Malaga,Spain-LaLiga,-0.66
+2026-12-15,Malaga,Spain-LaLiga,-0.67
 2026-12-15,Angers,France-Ligue-1,-0.70
