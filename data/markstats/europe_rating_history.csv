@@ -5109,10 +5109,10 @@ Date,Team,League,Rating
 2026-12-15,Juventus,Italy-Serie-A,0.65
 2026-12-15,Dortmund,Germany-Bundesliga,0.60
 2026-12-15,Leeds,England-Premier-League,0.60
+2026-12-15,Atalanta,Italy-Serie-A,0.59
 2026-12-15,Spurs,England-Premier-League,0.57
-2026-12-15,Napoli,Italy-Serie-A,0.57
 2026-12-15,Fulham,England-Premier-League,0.57
-2026-12-15,Atalanta,Italy-Serie-A,0.57
+2026-12-15,Napoli,Italy-Serie-A,0.57
 2026-12-15,Milan,Italy-Serie-A,0.54
 2026-12-15,Nottm Forest,England-Premier-League,0.51
 2026-12-15,Athletic,Spain-LaLiga,0.51
@@ -5122,7 +5122,7 @@ Date,Team,League,Rating
 2026-12-15,Hull,England-Premier-League,0.40
 2026-12-15,Stuttgart,Germany-Bundesliga,0.36
 2026-12-15,C. Palace,England-Premier-League,0.34
-2026-12-15,Bologna,Italy-Serie-A,0.33
+2026-12-15,Bologna,Italy-Serie-A,0.32
 2026-12-15,Lazio,Italy-Serie-A,0.29
 2026-12-15,Betis,Spain-LaLiga,0.28
 2026-12-15,Lens,France-Ligue-1,0.26
@@ -5150,16 +5150,16 @@ Date,Team,League,Rating
 2026-12-15,Toulouse,France-Ligue-1,-0.03
 2026-12-15,Espanyol,Spain-LaLiga,-0.07
 2026-12-15,Elversberg,Germany-Bundesliga,-0.08
-2026-12-15,Coventry,England-Premier-League,-0.09
+2026-12-15,Coventry,England-Premier-League,-0.08
 2026-12-15,Strasbourg,France-Ligue-1,-0.09
 2026-12-15,Torino,Italy-Serie-A,-0.10
 2026-12-15,Getafe,Spain-LaLiga,-0.10
 2026-12-15,Nice,France-Ligue-1,-0.10
 2026-12-15,Paderborn,Germany-Bundesliga,-0.11
-2026-12-15,Genoa,Italy-Serie-A,-0.12
+2026-12-15,Levante,Spain-LaLiga,-0.14
 2026-12-15,Augsburg,Germany-Bundesliga,-0.14
 2026-12-15,Brest,France-Ligue-1,-0.14
-2026-12-15,Levante,Spain-LaLiga,-0.14
+2026-12-15,Genoa,Italy-Serie-A,-0.14
 2026-12-15,Lorient,France-Ligue-1,-0.15
 2026-12-15,Elche,Spain-LaLiga,-0.16
 2026-12-15,Werder Bremen,Germany-Bundesliga,-0.17
@@ -5167,7 +5167,7 @@ Date,Team,League,Rating
 2026-12-15,Ipswich,England-Premier-League,-0.18
 2026-12-15,Udinese,Italy-Serie-A,-0.19
 2026-12-15,Venezia,Italy-Serie-A,-0.19
-2026-12-15,Sassuolo,Italy-Serie-A,-0.21
+2026-12-15,Sassuolo,Italy-Serie-A,-0.22
 2026-12-15,Cagliari,Italy-Serie-A,-0.24
 2026-12-15,Le Mans,France-Ligue-1,-0.26
 2026-12-15,Monza,Italy-Serie-A,-0.29
@@ -5181,5 +5181,5 @@ Date,Team,League,Rating
 2026-12-15,Schalke,Germany-Bundesliga,-0.42
 2026-12-15,Auxerre,France-Ligue-1,-0.46
 2026-12-15,Le Havre,France-Ligue-1,-0.50
-2026-12-15,Malaga,Spain-LaLiga,-0.67
+2026-12-15,Malaga,Spain-LaLiga,-0.66
 2026-12-15,Angers,France-Ligue-1,-0.70
