@@ -1,20 +1,27 @@
 {
   "active_chip": null,
-  "automatic_subs": [],
+  "automatic_subs": [
+    {
+      "entry": 7443730,
+      "element_in": 115,
+      "element_out": 112,
+      "event": 15
+    }
+  ],
   "entry_history": {
     "event": 15,
-    "points": 78,
-    "total_points": 887,
-    "rank": 793537,
-    "rank_sort": 796122,
-    "overall_rank": 1120998,
-    "percentile_rank": 10,
-    "overall_rank_percentage": "10",
+    "points": 90,
+    "total_points": 899,
+    "rank": 250542,
+    "rank_sort": 251627,
+    "overall_rank": 905211,
+    "percentile_rank": 5,
+    "overall_rank_percentage": "8",
     "bank": 66,
     "value": 1031,
     "event_transfers": 3,
     "event_transfers_cost": 0,
-    "points_on_bench": 12
+    "points_on_bench": 10
   },
   "picks": [
     {
@@ -26,7 +33,7 @@
       "element_type": 1
     },
     {
-      "element": 449,
+      "element": 4,
       "position": 2,
       "multiplier": 1,
       "is_captain": false,
@@ -34,7 +41,7 @@
       "element_type": 2
     },
     {
-      "element": 4,
+      "element": 115,
       "position": 3,
       "multiplier": 1,
       "is_captain": false,
@@ -42,19 +49,19 @@
       "element_type": 2
     },
     {
-      "element": 112,
+      "element": 449,
       "position": 4,
-      "multiplier": 2,
-      "is_captain": true,
+      "multiplier": 1,
+      "is_captain": false,
       "is_vice_captain": false,
       "element_type": 2
     },
     {
-      "element": 40,
+      "element": 124,
       "position": 5,
       "multiplier": 1,
       "is_captain": false,
-      "is_vice_captain": true,
+      "is_vice_captain": false,
       "element_type": 3
     },
     {
@@ -82,15 +89,15 @@
       "element_type": 3
     },
     {
-      "element": 124,
+      "element": 40,
       "position": 9,
-      "multiplier": 1,
+      "multiplier": 2,
       "is_captain": false,
-      "is_vice_captain": false,
+      "is_vice_captain": true,
       "element_type": 3
     },
     {
-      "element": 166,
+      "element": 379,
       "position": 10,
       "multiplier": 1,
       "is_captain": false,
@@ -98,7 +105,7 @@
       "element_type": 4
     },
     {
-      "element": 379,
+      "element": 166,
       "position": 11,
       "multiplier": 1,
       "is_captain": false,
@@ -122,10 +129,10 @@
       "element_type": 4
     },
     {
-      "element": 115,
+      "element": 112,
       "position": 14,
       "multiplier": 0,
-      "is_captain": false,
+      "is_captain": true,
       "is_vice_captain": false,
       "element_type": 2
     },
