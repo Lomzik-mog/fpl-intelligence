@@ -5025,9 +5025,9 @@ Date,Team,League,Rating
 2026-12-21,Everton,England-Premier-League,0.41
 2026-12-21,C. Palace,England-Premier-League,0.35
 2026-12-21,Stuttgart,Germany-Bundesliga,0.35
-2026-12-21,Bologna,Italy-Serie-A,0.34
 2026-12-21,Lazio,Italy-Serie-A,0.33
 2026-12-21,Hull,England-Premier-League,0.33
+2026-12-21,Bologna,Italy-Serie-A,0.33
 2026-12-21,Betis,Spain-LaLiga,0.28
 2026-12-21,Lens,France-Ligue-1,0.26
 2026-12-21,Sunderland,England-Premier-League,0.24
@@ -5060,16 +5060,16 @@ Date,Team,League,Rating
 2026-12-21,Getafe,Spain-LaLiga,-0.10
 2026-12-21,Torino,Italy-Serie-A,-0.10
 2026-12-21,Paderborn,Germany-Bundesliga,-0.13
-2026-12-21,Brest,France-Ligue-1,-0.13
 2026-12-21,Augsburg,Germany-Bundesliga,-0.13
+2026-12-21,Brest,France-Ligue-1,-0.14
 2026-12-21,Lorient,France-Ligue-1,-0.14
 2026-12-21,Levante,Spain-LaLiga,-0.15
 2026-12-21,Udinese,Italy-Serie-A,-0.16
-2026-12-21,Werder Bremen,Germany-Bundesliga,-0.16
+2026-12-21,Werder Bremen,Germany-Bundesliga,-0.17
 2026-12-21,Genoa,Italy-Serie-A,-0.17
 2026-12-21,Sassuolo,Italy-Serie-A,-0.19
 2026-12-21,Deportivo,Spain-LaLiga,-0.20
-2026-12-21,Elche,Spain-LaLiga,-0.20
+2026-12-21,Elche,Spain-LaLiga,-0.21
 2026-12-21,Venezia,Italy-Serie-A,-0.22
 2026-12-21,Monza,Italy-Serie-A,-0.24
 2026-12-21,Cagliari,Italy-Serie-A,-0.24
@@ -5078,7 +5078,7 @@ Date,Team,League,Rating
 2026-12-21,Gladbach,Germany-Bundesliga,-0.29
 2026-12-21,Union,Germany-Bundesliga,-0.33
 2026-12-21,Lecce,Italy-Serie-A,-0.34
-2026-12-21,Hamburg,Germany-Bundesliga,-0.39
+2026-12-21,Hamburg,Germany-Bundesliga,-0.40
 2026-12-21,Troyes,France-Ligue-1,-0.41
 2026-12-21,Parma,Italy-Serie-A,-0.41
 2026-12-21,Schalke,Germany-Bundesliga,-0.43
