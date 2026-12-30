@@ -1,10 +1,10 @@
 {
  "schema_version": 2,
- "generated_at_utc": "2026-12-29T17:27:14Z",
+ "generated_at_utc": "2026-12-30T12:36:49Z",
  "ok": true,
  "problems": [],
  "checks": {
-  "next_gw": 18,
+  "next_gw": 19,
   "snapshot_gws": [
    12,
    13,
@@ -12,15 +12,16 @@
    15,
    16,
    17,
-   18
+   18,
+   19
   ],
   "last_snapshot_age_hours": 0.0,
   "next_gw_snapshot": true,
   "next_gw_xp_file": true,
-  "next_gw_xp_fill_ratio": 1.0,
-  "sideline_quant_gw": 18,
-  "sideline_quant_age_hours": 1.79,
-  "sideline_quant_status": "unchanged",
+  "next_gw_xp_fill_ratio": 0.9986,
+  "sideline_quant_gw": 19,
+  "sideline_quant_age_hours": 6.8,
+  "sideline_quant_status": "updated",
   "ready_gws": [
    1,
    2,
