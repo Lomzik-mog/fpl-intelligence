@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gameweek": 18,
-  "generated_at_utc": "2026-12-31T17:25:32Z",
+  "generated_at_utc": "2026-12-31T19:38:53Z",
   "source": {
     "live_file": "data/history/live_gw18.json",
     "sha256_prefix": "6123bcb8d8b4"
