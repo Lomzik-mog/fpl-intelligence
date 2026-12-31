@@ -123,8 +123,9 @@ def build_horizon(
                         "as_of": as_of_utc,
                     }
                 else:
-                    rates, n = xm.build_team_rates(matches)
-                    meta["lam_matches"] = n
+                    # build_team_rates возвращает только словарь ставок.
+                    rates = xm.build_team_rates(matches)
+                    meta["lam_matches"] = len(matches)
             except (OSError, ValueError):
                 rates = None
     else:
@@ -205,6 +206,26 @@ def build_horizon(
     return per_gw, summary, meta
 
 
+def _conceded_scale(rec, mins, lam_opp, old_p):
+    """Во сколько раз изменится штраф за пропущенные при новой lambda.
+
+    Базовый xp_conceded уже посчитан от lambda соперника ближайшего тура,
+    а не от среднего по лиге. Эту lambda восстанавливаем из p_cs_avg
+    (p = exp(-lambda)). Штраф идёт за каждые 2 полных гола, то есть
+    нелинейно, поэтому берём ту же e_floor_poisson, что и xp_model.
+    """
+    if not old_p or not 0 < old_p < 1:
+        return 1.0
+    n_fix = rec.get("fixture_count")
+    if n_fix is None or pd.isna(n_fix) or n_fix < 1:
+        n_fix = 1
+    share = mins / n_fix / 90
+    base = xm.e_floor_poisson(-math.log(old_p) * share, 2)
+    if base <= 0:
+        return 1.0
+    return xm.e_floor_poisson(lam_opp * share, 2) / base
+
+
 def _xp_for_fixture(rec, mins, club, opp_club, is_home, rates, league, gw):
     """xP на один матч с учётом силы соперника.
 
@@ -241,7 +262,9 @@ def _xp_for_fixture(rec, mins, club, opp_club, is_home, rates, league, gw):
 
     # --- оборона: сухарь и пропущенные ---
     if pair:
-        lam_own, lam_opp = pair
+        # _lam_pair возвращает (хозяева, гости), поэтому для выездного
+        # матча пару надо развернуть.
+        lam_own, lam_opp = pair if is_home else pair[::-1]
         p_cs = math.exp(-lam_opp)
         xp_cs = rec.get("xp_cs") or 0.0
         old_p = rec.get("p_cs_avg")
@@ -251,9 +274,7 @@ def _xp_for_fixture(rec, mins, club, opp_club, is_home, rates, league, gw):
             xp += xp_cs
         old_conc = rec.get("xp_conceded") or 0.0
         if old_conc:
-            # В базовом расчёте пропущенные считались от среднего по лиге.
-            # Пересчитываем на реальную lambda этого матча.
-            xp += old_conc * (lam_opp / league)
+            xp += old_conc * _conceded_scale(rec, mins, lam_opp, old_p)
     else:
         xp += rec.get("xp_cs") or 0.0
         xp += rec.get("xp_conceded") or 0.0
